@@ -91,7 +91,16 @@ namespace FoxIPTV.Views
 
             AdMuteCheck.IsCheckedChanged += (sender, args) => Save(() => TvCore.Settings.AdMute = AdMuteCheck.IsChecked == true);
             AdLabelCheck.IsCheckedChanged += (sender, args) => Save(() => TvCore.Settings.AdLabel = AdLabelCheck.IsChecked == true);
-            AdDimCheck.IsCheckedChanged += (sender, args) => Save(() => TvCore.Settings.AdDim = AdDimCheck.IsChecked == true);
+            foreach (var (radio, picture) in new[] { (AdShownRadio, AdPicture.Shown), (AdDimRadio, AdPicture.Dimmed), (AdMediaRadio, AdPicture.Media) })
+            {
+                radio.IsCheckedChanged += (sender, args) => Save(() =>
+                {
+                    if (radio.IsChecked == true)
+                    {
+                        TvCore.Settings.AdPicture = picture;
+                    }
+                });
+            }
             AdDimSlider.ValueChanged += (sender, args) => Save(() => TvCore.Settings.AdDimLevel = Math.Round(AdDimSlider.Value, 2));
             AdSoundCheck.IsCheckedChanged += (sender, args) => Save(() => TvCore.Settings.AdMediaSound = AdSoundCheck.IsChecked == true);
             AdTitleCheck.IsCheckedChanged += (sender, args) => Save(() => TvCore.Settings.AdTitle = AdTitleCheck.IsChecked == true);
@@ -114,6 +123,8 @@ namespace FoxIPTV.Views
                 Host?.MediaFolderChanged();
 
                 AdFolderText.Text = path;
+
+                Reload(ShowAdPicture);
             };
 
             AdFolderClearButton.Click += (sender, args) =>
@@ -124,6 +135,8 @@ namespace FoxIPTV.Views
                 Host?.MediaFolderChanged();
 
                 AdFolderText.Text = string.Empty;
+
+                Reload(ShowAdPicture);
             };
 
             AdTitleAddButton.Click += (sender, args) => AddTitle();
@@ -232,7 +245,7 @@ namespace FoxIPTV.Views
 
                 AdMuteCheck.IsChecked = TvCore.Settings.AdMute;
                 AdLabelCheck.IsChecked = TvCore.Settings.AdLabel;
-                AdDimCheck.IsChecked = TvCore.Settings.AdDim;
+                ShowAdPicture();
                 AdDimSlider.Value = TvCore.Settings.AdDimLevel;
                 AdFolderText.Text = TvCore.Settings.AdMediaFolder ?? string.Empty;
                 AdSoundCheck.IsChecked = TvCore.Settings.AdMediaSound;
@@ -242,6 +255,20 @@ namespace FoxIPTV.Views
 
                 ShowTitles();
                 ShowStats();
+            }
+            finally
+            {
+                _loading = false;
+            }
+        }
+
+        private void Reload(Action show)
+        {
+            _loading = true;
+
+            try
+            {
+                show();
             }
             finally
             {
@@ -300,6 +327,15 @@ namespace FoxIPTV.Views
             CaptionLanguageCombo.SelectedIndex = Math.Max(0, _captionChoices.IndexOf(saved));
         }
 
+        private void ShowAdPicture()
+        {
+            var picture = TvCore.Settings.AdPicture;
+
+            AdShownRadio.IsChecked = picture == AdPicture.Shown;
+            AdDimRadio.IsChecked = picture == AdPicture.Dimmed;
+            AdMediaRadio.IsChecked = picture == AdPicture.Media;
+        }
+
         private void ShowTitles()
         {
             AdTitlesList.ItemsSource = TvCore.Settings.AdMessages.ToList();
@@ -324,6 +360,8 @@ namespace FoxIPTV.Views
 
         private void ShowStats()
         {
+            MediaStatusLines.ItemsSource = Host?.MediaStatus() ?? new[] { MediaFolder.Describe(TvCore.Settings.AdMediaFolder) };
+
             var total = AdStats.Total();
 
             AdStatsTotal.Text = $"{total.Breaks} breaks, {total.Ads} ads, {Time(total.Seconds)} of ads";

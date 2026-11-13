@@ -8,6 +8,13 @@ namespace FoxIPTV.Classes
     using System.Threading;
     using Newtonsoft.Json;
 
+    public enum AdPicture
+    {
+        Shown,
+        Dimmed,
+        Media
+    }
+
     /// <summary>The class that contains FoxIPTV's settings and defaults</summary>
     public class Settings
     {
@@ -61,6 +68,19 @@ namespace FoxIPTV.Classes
         public bool AdLabel { get; set; } = true;
 
         public bool AdDim { get; set; }
+
+        public bool? AdMedia { get; set; }
+
+        [JsonIgnore]
+        public AdPicture AdPicture
+        {
+            get => (AdMedia ?? !string.IsNullOrEmpty(AdMediaFolder)) ? AdPicture.Media : AdDim ? AdPicture.Dimmed : AdPicture.Shown;
+            set
+            {
+                AdMedia = value == AdPicture.Media;
+                AdDim = value == AdPicture.Dimmed;
+            }
+        }
 
         public double AdDimLevel { get; set; } = 0.7;
 

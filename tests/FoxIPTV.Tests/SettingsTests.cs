@@ -64,13 +64,60 @@ namespace FoxIPTV.Tests
             Assert.True(settings.DebugLog);
         }
 
+        [Fact]
+        public void AdPicture_ComesFromTheOlderSettingsUntilItIsChosen()
+        {
+            var settings = new Settings();
+
+            Assert.Equal(AdPicture.Shown, settings.AdPicture);
+
+            JsonConvert.PopulateObject("{\"AdDim\":true}", settings);
+
+            Assert.Equal(AdPicture.Dimmed, settings.AdPicture);
+
+            JsonConvert.PopulateObject("{\"AdMediaFolder\":\"/media\"}", settings);
+
+            Assert.Equal(AdPicture.Media, settings.AdPicture);
+
+            settings.AdPicture = AdPicture.Dimmed;
+
+            var saved = JsonConvert.SerializeObject(settings);
+            var loaded = new Settings();
+
+            JsonConvert.PopulateObject(saved, loaded);
+
+            Assert.Equal(AdPicture.Dimmed, loaded.AdPicture);
+            Assert.Equal("/media", loaded.AdMediaFolder);
+            Assert.DoesNotContain("\"AdPicture\"", saved);
+
+            loaded.AdPicture = AdPicture.Shown;
+
+            Assert.False(loaded.AdDim);
+            Assert.Equal(AdPicture.Shown, loaded.AdPicture);
+        }
+
+        [Fact]
+        public void MediaFolder_SaysWhatItFound()
+        {
+            var at = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Local).ToUniversalTime();
+
+            Assert.Equal("No folder chosen", MediaFolder.Describe(null, null));
+            Assert.Equal("Reading the folder", MediaFolder.Describe("/media", null));
+            Assert.Equal("Reading the folder", MediaFolder.Describe("/media", new MediaFolderRead { Folder = "/other", Found = true, At = at }));
+            Assert.Equal("Folder not found at 03:04:05", MediaFolder.Describe("/media", new MediaFolderRead { Folder = "/media", At = at }));
+            Assert.Equal("Folder could not be read: denied", MediaFolder.Describe("/media", new MediaFolderRead { Folder = "/media", Found = true, Failure = "denied", At = at }));
+            Assert.Equal("25388 pictures, 1 video, read at 03:04:05", MediaFolder.Describe("/media", new MediaFolderRead { Folder = "/media", Found = true, Pictures = 25388, Videos = 1, At = at }));
+        }
+
         [AvaloniaFact]
-        public void SettingsWindow_HasItsThreeTabs()
+        public void SettingsWindow_HasItsFourTabs()
         {
             var window = new SettingsWindow();
             var tabs = window.FindControl<TabControl>("Tabs");
 
-            Assert.Equal(3, tabs.Items.Count);
+            Assert.Equal(4, tabs.Items.Count);
+            Assert.NotNull(window.FindControl<RadioButton>("AdMediaRadio"));
+            Assert.NotNull(window.FindControl<ItemsControl>("MediaStatusLines"));
             Assert.Equal(10, window.FindControl<ComboBox>("TransparencyCombo").ItemCount);
             Assert.Equal(5, window.FindControl<ComboBox>("LiveDelayCombo").ItemCount);
         }

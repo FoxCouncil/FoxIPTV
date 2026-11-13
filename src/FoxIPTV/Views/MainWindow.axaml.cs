@@ -64,6 +64,8 @@ namespace FoxIPTV.Views
 
         private bool _adAudioOn;
 
+        private string _adAudioHost;
+
         private static readonly IBrush StatusChannel = new SolidColorBrush(Color.FromRgb(0x00, 0xFF, 0x00));
 
         private static readonly IBrush StatusProvider = new SolidColorBrush(Color.FromRgb(0x8A, 0xB4, 0xF8));
@@ -602,11 +604,17 @@ namespace FoxIPTV.Views
                 return;
             }
 
+            var wantsMedia = inAd && TvCore.Settings.AdPicture == AdPicture.Media;
+
             if (inAd && !_adBreakShown)
             {
                 _adBreakShown = true;
 
-                Reel.Start(TvCore.Settings.AdMediaFolder);
+                if (wantsMedia)
+                {
+                    Reel.Start(TvCore.Settings.AdMediaFolder);
+                }
+
                 StartAdAudio();
             }
             else if (!inAd && _adBreakShown)
@@ -623,13 +631,18 @@ namespace FoxIPTV.Views
                 _adAudio.Muted = _player.Muted;
             }
 
+            if (Reel.IsRunning && !wantsMedia)
+            {
+                Reel.Stop();
+            }
+
             var showingMedia = Reel.IsRunning;
 
             Reel.Muted = _player.Muted || !TvCore.Settings.AdMediaSound || _adAudioOn;
             _player.Ducked = inAd && (TvCore.Settings.AdMute || showingMedia && TvCore.Settings.AdMediaSound || _adAudioOn);
 
             AdMediaPanel.IsVisible = showingMedia;
-            var dimmed = inAd && !showingMedia && TvCore.Settings.AdDim;
+            var dimmed = inAd && TvCore.Settings.AdPicture == AdPicture.Dimmed;
 
             if (dimmed && DateTime.UtcNow >= _dimTitleUntil)
             {
@@ -664,8 +677,36 @@ namespace FoxIPTV.Views
             _adAudio.Play(new MediaRequest { Uri = uri, IsLive = true, Quiet = true, Label = "ad audio" });
 
             _adAudioOn = true;
+            _adAudioHost = uri.Host;
 
             TvCore.LogInfo($"[Ads] Playing ad audio from {uri.Host}");
+        }
+
+        internal IReadOnlyList<string> MediaStatus()
+        {
+            var lines = new List<string> { MediaFolder.Describe(TvCore.Settings.AdMediaFolder) };
+
+            if (MediaFolder.Unshown > 0)
+            {
+                lines.Add($"{MediaFolder.Count(MediaFolder.Unshown, "file")} could not be shown, last {MediaFolder.LastUnshown}");
+            }
+
+            lines.Add(_mediaChannelOn ? "Showing on the My Media channel" : _adReel != null && _adReel.IsRunning ? "Showing in an ad break" : "Not showing now");
+
+            if (string.IsNullOrWhiteSpace(TvCore.Settings.AdAudioStream))
+            {
+                lines.Add("Music track: no stream");
+            }
+            else if (!_adAudioOn || _adAudio == null)
+            {
+                lines.Add("Music track: stopped");
+            }
+            else
+            {
+                lines.Add(_adAudio.State == PlayerState.Playing ? $"Music track: playing from {_adAudioHost}" : $"Music track: {_adAudio.State.ToString().ToLowerInvariant()}");
+            }
+
+            return lines;
         }
 
         private void StopAdAudio()

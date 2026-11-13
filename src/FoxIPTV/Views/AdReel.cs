@@ -302,6 +302,8 @@ namespace FoxIPTV.Views
                 }
                 catch (Exception ex)
                 {
+                    MediaFolder.NoteUnshown(Path.GetFileName(path), ex.Message);
+
                     TvCore.LogError($"[Ads] Could not show {Path.GetFileName(path)}: {ex.Message}");
                 }
             }

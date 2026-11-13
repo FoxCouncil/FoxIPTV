@@ -125,30 +125,17 @@
                         <StackPanel Spacing="6">
                             <CheckBox x:Name="AdMuteCheck" Content="Mute During Ads" />
                             <CheckBox x:Name="AdLabelCheck" Content="Show Ad Label" />
+                            <RadioButton x:Name="AdShownRadio" GroupName="AdPicture" Content="Show Picture During Ads" />
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                                <CheckBox x:Name="AdDimCheck" Grid.Column="0" Content="Dim Picture During Ads" />
+                                <RadioButton x:Name="AdDimRadio" Grid.Column="0" GroupName="AdPicture" Content="Dim Picture During Ads" />
                                 <Slider x:Name="AdDimSlider" Grid.Column="1" Minimum="0.2" Maximum="1" VerticalAlignment="Center" />
                             </Grid>
+                            <RadioButton x:Name="AdMediaRadio" GroupName="AdPicture" Content="Show My Media During Ads" />
                         </StackPanel>
                     </HeaderedContentControl>
 
-                    <HeaderedContentControl Theme="{StaticResource GroupBox}" Header="Ad Audio">
-                        <Grid ColumnDefinitions="80,*" RowDefinitions="Auto,Auto" RowSpacing="8">
-                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Stream" VerticalAlignment="Center" />
-                            <TextBox x:Name="AdAudioText" Grid.Row="0" Grid.Column="1" />
-                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Volume" VerticalAlignment="Center" />
-                            <Slider x:Name="AdAudioVolumeSlider" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="1" VerticalAlignment="Center" />
-                        </Grid>
-                    </HeaderedContentControl>
-
-                    <HeaderedContentControl Theme="{StaticResource GroupBox}" Header="Ad Media">
+                    <HeaderedContentControl Theme="{StaticResource GroupBox}" Header="Ad Messages">
                         <StackPanel Spacing="6">
-                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-                                <TextBox x:Name="AdFolderText" Grid.Column="0" IsReadOnly="True" />
-                                <Button x:Name="AdFolderBrowseButton" Grid.Column="1" Content="Browse..." />
-                                <Button x:Name="AdFolderClearButton" Grid.Column="2" Content="Clear" />
-                            </Grid>
-                            <CheckBox x:Name="AdSoundCheck" Content="Play Media Sound" />
                             <CheckBox x:Name="AdTitleCheck" Content="Show Title Over Media" />
                             <ListBox x:Name="AdTitlesList" Height="140" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="1" CornerRadius="4" />
                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
@@ -157,6 +144,42 @@
                                 <Button x:Name="AdTitleRemoveButton" Grid.Column="2" Content="Remove" />
                             </Grid>
                         </StackPanel>
+                    </HeaderedContentControl>
+                </StackPanel>
+            </ScrollViewer>
+        </TabItem>
+
+        <TabItem>
+            <TabItem.Header>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Image Source="/Assets/Icons/image-resize.png" Width="16" Height="16" VerticalAlignment="Center" />
+                    <TextBlock Text="My Media" VerticalAlignment="Center" />
+                </StackPanel>
+            </TabItem.Header>
+            <ScrollViewer>
+                <StackPanel Spacing="10">
+                    <HeaderedContentControl Theme="{StaticResource GroupBox}" Header="Folder">
+                        <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                                <TextBox x:Name="AdFolderText" Grid.Column="0" IsReadOnly="True" />
+                                <Button x:Name="AdFolderBrowseButton" Grid.Column="1" Content="Browse..." />
+                                <Button x:Name="AdFolderClearButton" Grid.Column="2" Content="Clear" />
+                            </Grid>
+                            <CheckBox x:Name="AdSoundCheck" Content="Play Media Sound" />
+                        </StackPanel>
+                    </HeaderedContentControl>
+
+                    <HeaderedContentControl Theme="{StaticResource GroupBox}" Header="Music Track">
+                        <Grid ColumnDefinitions="80,*" RowDefinitions="Auto,Auto" RowSpacing="8">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Stream" VerticalAlignment="Center" />
+                            <TextBox x:Name="AdAudioText" Grid.Row="0" Grid.Column="1" />
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Volume" VerticalAlignment="Center" />
+                            <Slider x:Name="AdAudioVolumeSlider" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="1" VerticalAlignment="Center" />
+                        </Grid>
+                    </HeaderedContentControl>
+
+                    <HeaderedContentControl Theme="{StaticResource GroupBox}" Header="Status">
+                        <ItemsControl x:Name="MediaStatusLines" />
                     </HeaderedContentControl>
                 </StackPanel>
             </ScrollViewer>
