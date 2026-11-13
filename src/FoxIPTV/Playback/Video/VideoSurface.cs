@@ -76,6 +76,11 @@ namespace FoxIPTV.Playback.Video
                     ShareDevice();
                 }
 
+                if (_player != null && Renderer == "bitmap")
+                {
+                    _player.WantsCpuFrames = true;
+                }
+
                 Queue();
             }
         }
