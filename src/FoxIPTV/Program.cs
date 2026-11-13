@@ -34,7 +34,7 @@ namespace FoxIPTV
 
         public static AppBuilder BuildAvaloniaApp()
         {
-            return AppBuilder.Configure<App>().UsePlatformDetect().With(new AvaloniaNativePlatformOptions { RenderingMode = new[] { AvaloniaNativeRenderingMode.Metal, AvaloniaNativeRenderingMode.OpenGl, AvaloniaNativeRenderingMode.Software } }).WithInterFont().LogToTrace();
+            return AppBuilder.Configure<App>().UsePlatformDetect().With(new AvaloniaNativePlatformOptions { RenderingMode = new[] { AvaloniaNativeRenderingMode.Metal, AvaloniaNativeRenderingMode.OpenGl, AvaloniaNativeRenderingMode.Software } }).With(new X11PlatformOptions { RenderingMode = new[] { X11RenderingMode.Egl, X11RenderingMode.Glx, X11RenderingMode.Software } }).WithInterFont().LogToTrace();
         }
 
         private static void SetMacBundleName(string name)
