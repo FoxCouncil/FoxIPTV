@@ -49,13 +49,29 @@ namespace FoxIPTV.Classes
                     Recent.RemoveAt(Recent.Count - 1);
                 }
             }
+
+            StatsFile.Save();
         }
 
-        public static (int Count, long Average, long Fastest, long Slowest) Summary()
+        public static void Restore(int count, long total, long fastest, long slowest, IEnumerable<Tune> recent)
         {
             lock (Lock)
             {
-                return (_count, _count == 0 ? 0 : _total / _count, _fastest, _slowest);
+                _count = count;
+                _total = total;
+                _fastest = fastest;
+                _slowest = slowest;
+
+                Recent.Clear();
+                Recent.AddRange(recent.Take(RecentCount));
+            }
+        }
+
+        public static (int Count, long Total, long Average, long Fastest, long Slowest) Summary()
+        {
+            lock (Lock)
+            {
+                return (_count, _total, _count == 0 ? 0 : _total / _count, _fastest, _slowest);
             }
         }
 

@@ -101,12 +101,17 @@ namespace FoxIPTV.Tests
         {
             var at = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Local).ToUniversalTime();
 
-            Assert.Equal("No folder chosen", MediaFolder.Describe(null, null));
-            Assert.Equal("Reading the folder", MediaFolder.Describe("/media", null));
-            Assert.Equal("Reading the folder", MediaFolder.Describe("/media", new MediaFolderRead { Folder = "/other", Found = true, At = at }));
-            Assert.Equal("Folder not found at 03:04:05", MediaFolder.Describe("/media", new MediaFolderRead { Folder = "/media", At = at }));
-            Assert.Equal("Folder could not be read: denied", MediaFolder.Describe("/media", new MediaFolderRead { Folder = "/media", Found = true, Failure = "denied", At = at }));
-            Assert.Equal("25388 pictures, 1 video, read at 03:04:05", MediaFolder.Describe("/media", new MediaFolderRead { Folder = "/media", Found = true, Pictures = 25388, Videos = 1, At = at }));
+            string Line(string folder, MediaFolderRead read, int unshown)
+            {
+                return string.Join(" | ", MediaFolder.Status(folder, read, unshown).Select(x => $"{x[0]} {x[1]}"));
+            }
+
+            Assert.Equal("Folder None | Pictures - | Videos - | Read - | Failed 0", Line(null, null, 0));
+            Assert.Equal("Folder Reading | Pictures - | Videos - | Read - | Failed 0", Line("/media", null, 0));
+            Assert.Equal("Folder Reading | Pictures - | Videos - | Read - | Failed 0", Line("/media", new MediaFolderRead { Folder = "/other", Found = true, At = at }, 0));
+            Assert.Equal("Folder Missing | Pictures - | Videos - | Read 03:04:05 | Failed 0", Line("/media", new MediaFolderRead { Folder = "/media", At = at }, 0));
+            Assert.Equal("Folder Error | Pictures - | Videos - | Read 03:04:05 | Failed 0", Line("/media", new MediaFolderRead { Folder = "/media", Found = true, Failure = "denied", At = at }, 0));
+            Assert.Equal("Folder Found | Pictures 25388 | Videos 1 | Read 03:04:05 | Failed 3", Line("/media", new MediaFolderRead { Folder = "/media", Found = true, Pictures = 25388, Videos = 1, At = at }, 3));
         }
 
         [AvaloniaFact]
@@ -115,11 +120,109 @@ namespace FoxIPTV.Tests
             var window = new SettingsWindow();
             var tabs = window.FindControl<TabControl>("Tabs");
 
-            Assert.Equal(4, tabs.Items.Count);
+            Assert.Equal(new[] { "General", "My Media", "Ad Blocker", "Stats" }, tabs.Items.OfType<TabItem>().Select(x => ((StackPanel)x.Header).Children.OfType<TextBlock>().Single().Text));
             Assert.NotNull(window.FindControl<RadioButton>("AdMediaRadio"));
-            Assert.NotNull(window.FindControl<ItemsControl>("MediaStatusLines"));
+            Assert.Equal("Clear", window.FindControl<Button>("StatsClearButton").Content);
             Assert.Equal(10, window.FindControl<ComboBox>("TransparencyCombo").ItemCount);
             Assert.Equal(5, window.FindControl<ComboBox>("LiveDelayCombo").ItemCount);
+        }
+
+        [AvaloniaFact]
+        public void SettingsWindow_ShowsStatsAndStatusAsRows()
+        {
+            StatsFile.Clear();
+
+            AdStats.Observe("CBC News", true, 2, 75);
+            AdStats.Observe("CBC News", false, 0, 1);
+            TuneStats.Add("CBC News", 1250, "open", 800);
+
+            try
+            {
+                var window = new SettingsWindow();
+
+                window.Show();
+
+                string[] Cells(string name)
+                {
+                    return window.FindControl<Grid>(name).Children.OfType<TextBlock>().Select(x => x.Text).ToArray();
+                }
+
+                Assert.Equal(new[] { "Channel", "Breaks", "Ads", "Time", "All", "1", "2", "1:15", "CBC News", "1", "2", "1:15" }, Cells("AdStatsGrid"));
+                Assert.Equal(new[] { "Changes", "1", "Average", "1.25s", "Fastest", "1.25s", "Slowest", "1.25s" }, Cells("TuneStatsGrid"));
+                Assert.Equal(new[] { "Recent", "Time", "Slowest Step", "CBC News", "1.25s", "open 800ms" }, Cells("TuneRecentGrid"));
+                Assert.Equal(new[] { "Folder", "Pictures", "Videos", "Read", "Failed" }, Cells("MediaStatusGrid").Where((x, i) => i % 2 == 0));
+
+                window.FindControl<Button>("StatsClearButton").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+
+                Assert.Equal(new[] { "Channel", "Breaks", "Ads", "Time", "All", "0", "0", "0:00" }, Cells("AdStatsGrid"));
+                Assert.Equal(new[] { "Recent", "Time", "Slowest Step" }, Cells("TuneRecentGrid"));
+
+                window.Close();
+            }
+            finally
+            {
+                StatsFile.Clear();
+            }
+        }
+
+        [Fact]
+        public void StatsFile_KeepsTheStatsForTheNextStart()
+        {
+            var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "foxiptv-stats-" + Guid.NewGuid().ToString("N") + ".json");
+
+            try
+            {
+                StatsFile.Open(path);
+                StatsFile.Clear();
+
+                AdStats.Observe("CBC News", true, 1, 10);
+                AdStats.Observe("CBC News", true, 3, 5);
+                AdStats.Observe("CBC News", false, 0, 1);
+                TuneStats.Add("CBC News", 1250, "open", 800);
+                TuneStats.Add("Pluto Movies", 750, "picture", 400);
+
+                AdStats.Reset();
+                TuneStats.Reset();
+
+                Assert.Equal(0, AdStats.Total().Breaks);
+
+                StatsFile.Open(path);
+
+                var total = AdStats.Total();
+                var channel = AdStats.PerChannel().Single();
+                var tunes = TuneStats.Summary();
+                var latest = TuneStats.Latest();
+
+                Assert.Equal(1, total.Breaks);
+                Assert.Equal(3, total.Ads);
+                Assert.Equal(15, total.Seconds, 3);
+                Assert.Equal("CBC News", channel.Channel);
+                Assert.Equal(3, channel.Ads);
+                Assert.Equal((2, 2000L, 1000L, 750L, 1250L), tunes);
+                Assert.Equal(new[] { "Pluto Movies", "CBC News" }, latest.Select(x => x.What));
+                Assert.Equal("picture", latest[0].SlowestStage);
+                Assert.Equal(400, latest[0].SlowestMilliseconds);
+
+                StatsFile.Clear();
+                StatsFile.Open(path);
+
+                Assert.Equal(0, AdStats.Total().Breaks);
+                Assert.Equal(0, TuneStats.Summary().Count);
+
+                System.IO.File.WriteAllText(path, "not json");
+
+                StatsFile.Open(path);
+
+                Assert.Equal(0, AdStats.Total().Breaks);
+            }
+            finally
+            {
+                StatsFile.Open(null);
+                StatsFile.Clear();
+
+                System.IO.File.Delete(path);
+                System.IO.File.Delete(path + ".new");
+            }
         }
 
         [AvaloniaFact]
@@ -395,6 +498,24 @@ namespace FoxIPTV.Tests
 
                     WaitFor(() => nextSet.GetValue(reel) is System.Threading.Tasks.Task { IsCompleted: true });
                 }
+
+                reel.Show(false, folder);
+
+                Assert.False(reel.IsRunning);
+                Assert.Empty(mosaic.Children);
+
+                reel.Show(true, folder);
+
+                Assert.True(reel.IsRunning);
+                Assert.InRange(mosaic.Children.Count, 3, 6);
+
+                var shown = mosaic.Children.ToList();
+
+                reel.Show(true, folder);
+
+                Assert.True(shown.SequenceEqual(mosaic.Children));
+
+                WaitFor(() => nextSet.GetValue(reel) is System.Threading.Tasks.Task { IsCompleted: true });
 
                 reel.Stop();
 

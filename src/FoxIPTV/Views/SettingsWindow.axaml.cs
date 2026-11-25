@@ -5,6 +5,7 @@ namespace FoxIPTV.Views
     using System;
     using System.Collections.Generic;
     using System.Diagnostics;
+    using System.Globalization;
     using System.Linq;
     using Avalonia.Controls;
     using Avalonia.Platform.Storage;
@@ -162,10 +163,9 @@ namespace FoxIPTV.Views
                 }
             };
 
-            StatsResetButton.Click += (sender, args) =>
+            StatsClearButton.Click += (sender, args) =>
             {
-                AdStats.Reset();
-                TuneStats.Reset();
+                StatsFile.Clear();
 
                 ShowStats();
             };
@@ -360,17 +360,29 @@ namespace FoxIPTV.Views
 
         private void ShowStats()
         {
-            MediaStatusLines.ItemsSource = Host?.MediaStatus() ?? new[] { MediaFolder.Describe(TvCore.Settings.AdMediaFolder) };
+            StatGrid.Show(MediaStatusGrid, Host?.MediaStatus() ?? MediaFolder.Status(TvCore.Settings.AdMediaFolder));
 
             var total = AdStats.Total();
+            var ads = new List<string[]> { new[] { "Channel", "Breaks", "Ads", "Time" }, AdRow("All", total) };
 
-            AdStatsTotal.Text = $"{total.Breaks} breaks, {total.Ads} ads, {Time(total.Seconds)} of ads";
-            AdStatsChannels.ItemsSource = AdStats.PerChannel().Select(x => $"{x.Channel}: {x.Breaks} breaks, {x.Ads} ads, {Time(x.Seconds)}").ToList();
+            ads.AddRange(AdStats.PerChannel().Select(x => AdRow(x.Channel, x)));
+
+            StatGrid.Show(AdStatsGrid, ads, true);
 
             var tunes = TuneStats.Summary();
 
-            TuneStatsTotal.Text = tunes.Count == 0 ? "0 changes" : $"{tunes.Count} changes, average {Seconds(tunes.Average)}, fastest {Seconds(tunes.Fastest)}, slowest {Seconds(tunes.Slowest)}";
-            TuneStatsRecent.ItemsSource = TuneStats.Latest().Select(x => $"{x.What}: {Seconds(x.Milliseconds)}, slowest step {x.SlowestStage} {x.SlowestMilliseconds}ms").ToList();
+            StatGrid.Show(TuneStatsGrid, new[] { new[] { "Changes", tunes.Count.ToString(CultureInfo.InvariantCulture) }, new[] { "Average", Seconds(tunes.Average) }, new[] { "Fastest", Seconds(tunes.Fastest) }, new[] { "Slowest", Seconds(tunes.Slowest) } });
+
+            var recent = new List<string[]> { new[] { "Recent", "Time", "Slowest Step" } };
+
+            recent.AddRange(TuneStats.Latest().Select(x => new[] { x.What, Seconds(x.Milliseconds), $"{x.SlowestStage} {x.SlowestMilliseconds}ms" }));
+
+            StatGrid.Show(TuneRecentGrid, recent, true);
+        }
+
+        private static string[] AdRow(string name, AdTally tally)
+        {
+            return new[] { name, tally.Breaks.ToString(CultureInfo.InvariantCulture), tally.Ads.ToString(CultureInfo.InvariantCulture), Time(tally.Seconds) };
         }
     }
 }

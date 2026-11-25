@@ -140,6 +140,18 @@ namespace FoxIPTV.Views
             return IsRunning;
         }
 
+        public void Show(bool wanted, string folder)
+        {
+            if (wanted && !IsRunning)
+            {
+                Start(folder);
+            }
+            else if (!wanted && IsRunning)
+            {
+                Stop();
+            }
+        }
+
         public void Stop()
         {
             IsRunning = false;
@@ -302,7 +314,7 @@ namespace FoxIPTV.Views
                 }
                 catch (Exception ex)
                 {
-                    MediaFolder.NoteUnshown(Path.GetFileName(path), ex.Message);
+                    MediaFolder.NoteUnshown();
 
                     TvCore.LogError($"[Ads] Could not show {Path.GetFileName(path)}: {ex.Message}");
                 }

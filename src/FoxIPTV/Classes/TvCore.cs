@@ -211,6 +211,8 @@ namespace FoxIPTV.Classes
                 CurrentLogLevel = TvCoreLogLevel.All;
             }
 
+            StatsFile.Open(Path.Combine(UserStoragePath, "stats.json"));
+
             // Load the image blacklist, if they exist
             BlacklistLoad();
 

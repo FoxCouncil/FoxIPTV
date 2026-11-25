@@ -25,43 +25,86 @@ namespace FoxIPTV.Classes
 
         private static readonly AdTally All = new AdTally();
 
+        private const double SaveSeconds = 30;
+
         private static bool _inAd;
 
         private static int _lastNumber;
 
+        private static double _unsaved;
+
         public static void Observe(string channel, bool inAd, int adNumber, double elapsed)
         {
+            bool save;
+
             lock (Lock)
             {
                 if (!inAd)
                 {
+                    save = _inAd;
+
                     _inAd = false;
                     _lastNumber = 0;
-
-                    return;
                 }
-
-                var tally = Tally(channel ?? string.Empty);
-
-                if (!_inAd)
+                else
                 {
-                    _inAd = true;
-                    _lastNumber = Math.Max(1, adNumber);
+                    var tally = Tally(channel ?? string.Empty);
 
-                    All.Breaks++;
-                    All.Ads += _lastNumber;
-                    tally.Breaks++;
-                    tally.Ads += _lastNumber;
+                    if (!_inAd)
+                    {
+                        _inAd = true;
+                        _lastNumber = Math.Max(1, adNumber);
+
+                        All.Breaks++;
+                        All.Ads += _lastNumber;
+                        tally.Breaks++;
+                        tally.Ads += _lastNumber;
+                    }
+                    else if (adNumber > _lastNumber)
+                    {
+                        All.Ads += adNumber - _lastNumber;
+                        tally.Ads += adNumber - _lastNumber;
+                        _lastNumber = adNumber;
+                    }
+
+                    All.Seconds += elapsed;
+                    tally.Seconds += elapsed;
+
+                    _unsaved += elapsed;
+
+                    save = _unsaved >= SaveSeconds;
                 }
-                else if (adNumber > _lastNumber)
+
+                if (save)
                 {
-                    All.Ads += adNumber - _lastNumber;
-                    tally.Ads += adNumber - _lastNumber;
-                    _lastNumber = adNumber;
+                    _unsaved = 0;
+                }
+            }
+
+            if (save)
+            {
+                StatsFile.Save();
+            }
+        }
+
+        public static void Restore(AdTally total, IEnumerable<AdTally> channels)
+        {
+            lock (Lock)
+            {
+                Channels.Clear();
+
+                All.Breaks = total.Breaks;
+                All.Ads = total.Ads;
+                All.Seconds = total.Seconds;
+
+                foreach (var channel in channels)
+                {
+                    Channels[channel.Channel ?? string.Empty] = new AdTally { Channel = channel.Channel ?? string.Empty, Breaks = channel.Breaks, Ads = channel.Ads, Seconds = channel.Seconds };
                 }
 
-                All.Seconds += elapsed;
-                tally.Seconds += elapsed;
+                _inAd = false;
+                _lastNumber = 0;
+                _unsaved = 0;
             }
         }
 
@@ -91,6 +134,7 @@ namespace FoxIPTV.Classes
                 All.Seconds = 0;
                 _inAd = false;
                 _lastNumber = 0;
+                _unsaved = 0;
             }
         }
 

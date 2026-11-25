@@ -4,6 +4,7 @@ namespace FoxIPTV.Classes
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.IO;
     using System.Linq;
     using System.Threading;
@@ -35,52 +36,34 @@ namespace FoxIPTV.Classes
 
         public static int Unshown => _unshown;
 
-        public static string LastUnshown { get; private set; }
-
         public static bool IsPicture(string path) => PictureTypes.Contains(Path.GetExtension(path));
 
         public static bool IsVideo(string path) => VideoTypes.Contains(Path.GetExtension(path));
 
-        public static void NoteUnshown(string name, string reason)
+        public static void NoteUnshown()
         {
             Interlocked.Increment(ref _unshown);
-
-            LastUnshown = $"{name}: {reason}";
         }
 
-        public static string Count(int count, string thing)
+        public static List<string[]> Status(string folder)
         {
-            return count == 1 ? $"1 {thing}" : $"{count} {thing}s";
+            return Status(folder, LastRead, Unshown);
         }
 
-        public static string Describe(string folder)
+        public static List<string[]> Status(string folder, MediaFolderRead read, int unshown)
         {
-            return Describe(folder, LastRead);
-        }
+            var chosen = !string.IsNullOrEmpty(folder);
+            var current = chosen && read != null && string.Equals(read.Folder, folder, StringComparison.OrdinalIgnoreCase);
+            var counted = current && read.Found && read.Failure == null;
 
-        public static string Describe(string folder, MediaFolderRead read)
-        {
-            if (string.IsNullOrEmpty(folder))
+            return new List<string[]>
             {
-                return "No folder chosen";
-            }
-
-            if (read == null || !string.Equals(read.Folder, folder, StringComparison.OrdinalIgnoreCase))
-            {
-                return "Reading the folder";
-            }
-
-            if (!read.Found)
-            {
-                return $"Folder not found at {read.At.ToLocalTime():HH:mm:ss}";
-            }
-
-            if (read.Failure != null)
-            {
-                return $"Folder could not be read: {read.Failure}";
-            }
-
-            return $"{Count(read.Pictures, "picture")}, {Count(read.Videos, "video")}, read at {read.At.ToLocalTime():HH:mm:ss}";
+                new[] { "Folder", !chosen ? "None" : !current ? "Reading" : !read.Found ? "Missing" : read.Failure != null ? "Error" : "Found" },
+                new[] { "Pictures", counted ? read.Pictures.ToString(CultureInfo.InvariantCulture) : "-" },
+                new[] { "Videos", counted ? read.Videos.ToString(CultureInfo.InvariantCulture) : "-" },
+                new[] { "Read", current ? read.At.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture) : "-" },
+                new[] { "Failed", unshown.ToString(CultureInfo.InvariantCulture) }
+            };
         }
 
         public static List<string> Files(string folder)
