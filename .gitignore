@@ -331,3 +331,9 @@ ASALocalRun/
 
 # FFmpeg built by build/ffmpeg.sh, not committed
 /native/
+
+# Xcode
+xcuserdata/
+DerivedData/
+.DS_Store
+/apple/Local.xcconfig

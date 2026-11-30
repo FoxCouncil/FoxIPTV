@@ -3,7 +3,7 @@
 
 set -euo pipefail
 
-RID="${1:?usage: build/ffmpeg.sh <win-x64|linux-x64|osx-arm64>}"
+RID="${1:?usage: build/ffmpeg.sh <win-x64|linux-x64|osx-arm64|ios-arm64|iossimulator-arm64|tvos-arm64|tvossimulator-arm64>}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CACHE="$ROOT/native/.cache"
 OUT="$ROOT/native/$RID"
@@ -95,6 +95,23 @@ build_libva()
     )
 }
 
+apple_device()
+{
+    local sdk="$1" triple="$2"
+
+    PLATFORM=(
+        --enable-cross-compile --target-os=darwin --arch=arm64
+        --cc="xcrun --sdk $sdk clang"
+        --sysroot="$(xcrun --sdk "$sdk" --show-sdk-path)"
+        --enable-pthreads
+        --enable-videotoolbox
+        --enable-hwaccel=h264_videotoolbox,hevc_videotoolbox,mpeg2_videotoolbox,mpeg4_videotoolbox,vp9_videotoolbox,av1_videotoolbox
+        --install-name-dir=@rpath
+        --extra-cflags="-target $triple"
+        --extra-ldflags="-target $triple -Wl,-rpath,@loader_path"
+    )
+}
+
 COMPONENTS=(
     --disable-everything
     --enable-decoder=h264,hevc,mpeg1video,mpeg2video,mpeg4,vp9,av1
@@ -173,6 +190,30 @@ case "$RID" in
     }
     ;;
 
+    ios-arm64)
+    {
+        apple_device iphoneos arm64-apple-ios17.0
+    }
+    ;;
+
+    iossimulator-arm64)
+    {
+        apple_device iphonesimulator arm64-apple-ios17.0-simulator
+    }
+    ;;
+
+    tvos-arm64)
+    {
+        apple_device appletvos arm64-apple-tvos17.0
+    }
+    ;;
+
+    tvossimulator-arm64)
+    {
+        apple_device appletvsimulator arm64-apple-tvos17.0-simulator
+    }
+    ;;
+
     *)
     {
         echo "Unknown runtime identifier: $RID" >&2
@@ -218,7 +259,7 @@ case "$RID" in
     }
     ;;
 
-    osx-arm64)
+    osx-arm64|ios-arm64|iossimulator-arm64|tvos-arm64|tvossimulator-arm64)
     {
         for lib in avcodec avformat avutil avfilter swresample swscale; do
             cp -L "$PREFIX"/lib/lib$lib.[0-9]*.dylib "$OUT/"

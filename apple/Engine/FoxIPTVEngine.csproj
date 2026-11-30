@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>FoxIPTVEngine</AssemblyName>
+    <RootNamespace>FoxIPTV</RootNamespace>
+    <PublishAot>true</PublishAot>
+    <PublishAotUsingRuntimePack>true</PublishAotUsingRuntimePack>
+    <IsAotCompatible>true</IsAotCompatible>
+    <Version>3.0.6</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\FoxIPTV\Playback\**\*.cs" Exclude="..\..\src\FoxIPTV\Playback\Video\**;..\..\src\FoxIPTV\Playback\SystemMute.cs;..\..\src\FoxIPTV\Playback\FFmpegNative.cs" LinkBase="Desktop\Playback" />
+    <Compile Include="..\..\src\FoxIPTV\Classes\AdDetector.cs;..\..\src\FoxIPTV\Classes\AdStats.cs;..\..\src\FoxIPTV\Classes\Extensions.cs;..\..\src\FoxIPTV\Classes\PlaybackTrace.cs;..\..\src\FoxIPTV\Classes\StatsFile.cs;..\..\src\FoxIPTV\Classes\TuneStats.cs;..\..\src\FoxIPTV\Classes\TvIconData.cs;..\..\src\FoxIPTV\Classes\Web.cs" LinkBase="Desktop\Classes" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FFmpeg.AutoGen" Version="9.0.1.1" />
+    <PackageReference Include="ppy.SDL3-CS" Version="2026.722.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+  </ItemGroup>
+</Project>

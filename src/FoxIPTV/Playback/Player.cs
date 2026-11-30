@@ -80,7 +80,7 @@ namespace FoxIPTV.Playback
                     {
                         _probedHardware = true;
 
-                        if (OperatingSystem.IsMacOS())
+                        if (OperatingSystem.IsMacOS() || OperatingSystem.IsIOS() || OperatingSystem.IsTvOS())
                         {
                             _hardware = HardwareDevice.Create(AVHWDeviceType.AV_HWDEVICE_TYPE_VIDEOTOOLBOX);
                         }
