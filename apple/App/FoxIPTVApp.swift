@@ -54,6 +54,10 @@ struct RootView: View
         .environmentObject(model)
         .environmentObject(router)
         .preferredColorScheme(.dark)
+        .task
+        {
+            await core.resumeSavedProvider()
+        }
         .onAppear
         {
             apply(scenePhase)

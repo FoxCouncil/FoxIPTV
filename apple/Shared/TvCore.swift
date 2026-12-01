@@ -59,6 +59,8 @@ final class TvCore: ObservableObject
 
     private var run = 0
 
+    private var savedProviderTried = false
+
     private init()
     {
         for service in services
@@ -160,6 +162,44 @@ final class TvCore: ObservableObject
 
             failure = error.localizedDescription
         }
+    }
+
+    func resumeSavedProvider() async
+    {
+        if savedProviderTried || state != .none
+        {
+            return
+        }
+
+        savedProviderTried = true
+
+        guard let id = Storage.provider, selectService(id) else
+        {
+            return
+        }
+
+        let service = currentService
+        let saved = Storage.fields(for: id)
+        var values: [String: String] = [:]
+
+        for field in service.fields
+        {
+            let kept = (saved[field.key] ?? "").trimmed
+            let value = kept.isEmpty ? field.defaultValue ?? "" : kept
+
+            if field.required && value.isEmpty
+            {
+                return
+            }
+
+            values[field.key] = value
+        }
+
+        service.data = values
+
+        Log.info("[TVCore] Starting the saved provider \(service.title)")
+
+        await start()
     }
 
     func reset()

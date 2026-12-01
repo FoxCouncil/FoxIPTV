@@ -194,6 +194,17 @@ struct SettingsScreen: View
                         .buttonStyle(.borderless)
                     }
                 }
+
+                Section("Licenses")
+                {
+                    ForEach(License.all)
+                    { license in
+                        NavigationLink(license.name)
+                        {
+                            LicenseScreen(license: license)
+                        }
+                    }
+                }
             }
             .navigationTitle("Settings")
             #if os(iOS)
@@ -214,6 +225,10 @@ struct SettingsScreen: View
             }
             #endif
         }
+        #if os(tvOS)
+        .background(Theme.panel.ignoresSafeArea())
+        .presentationBackground(Theme.panel)
+        #endif
         .onChange(of: liveDelay)
         { _, value in
             Settings.liveDelay = value

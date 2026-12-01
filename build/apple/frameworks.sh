@@ -82,6 +82,42 @@ make_framework()
 PLIST
 }
 
+privacy_manifest()
+{
+    local folder="$1" entry
+    shift
+
+    {
+        cat <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>NSPrivacyAccessedAPITypes</key>
+    <array>
+PLIST
+
+        for entry in "$@"; do
+            cat <<PLIST
+        <dict>
+            <key>NSPrivacyAccessedAPIType</key>
+            <string>NSPrivacyAccessedAPICategory${entry%%=*}</string>
+            <key>NSPrivacyAccessedAPITypeReasons</key>
+            <array>
+                <string>${entry#*=}</string>
+            </array>
+        </dict>
+PLIST
+        done
+
+        cat <<PLIST
+    </array>
+</dict>
+</plist>
+PLIST
+    } > "$folder/PrivacyInfo.xcprivacy"
+}
+
 ffmpeg_frameworks()
 {
     local rid="$1" library source old
@@ -101,8 +137,28 @@ ffmpeg_frameworks()
             install_name_tool -change "$old" "@rpath/$needed.framework/$needed" "$OUT/$rid/$library.framework/$library"
         done
 
+        case "$library" in
+            avformat|avutil) privacy_manifest "$OUT/$rid/$library.framework" FileTimestamp=C617.1 ;;
+        esac
+
         codesign --force --sign - "$OUT/$rid/$library.framework"
     done
+}
+
+sdl_without_camera_bluetooth_and_motion()
+{
+    local config="$WORK/sdl/src/include/build_config/SDL_build_config_ios.h"
+
+    sed -i '' -E \
+        -e 's|^#define SDL_CAMERA_DRIVER_COREMEDIA 1|#define SDL_CAMERA_DRIVER_DUMMY 1|' \
+        -e 's|^#define SDL_SENSOR_COREMOTION 1|#define SDL_SENSOR_DUMMY 1|' \
+        -e 's|^/\*#define SDL_JOYSTICK_HIDAPI 1\*/|#define SDL_HIDAPI_DISABLED 1|' \
+        "$config"
+
+    if grep -qE '^#define SDL_(CAMERA_DRIVER_COREMEDIA|SENSOR_COREMOTION)' "$config" || ! grep -q '^#define SDL_HIDAPI_DISABLED 1' "$config"; then
+        echo "The SDL configuration has changed: $config" >&2
+        exit 1
+    fi
 }
 
 sdl_framework()
@@ -129,12 +185,16 @@ sdl_framework()
         tar -xf "$archive" -C "$WORK/sdl/src" --strip-components 1
     fi
 
-    xcodebuild -project "$WORK/sdl/src/Xcode/SDL/SDL.xcodeproj" -target SDL3 -configuration Release -sdk "$sdk" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO SYMROOT="$WORK/sdl/out" CODE_SIGNING_ALLOWED=NO "EXCLUDED_SOURCE_FILE_NAMES=*.metal" build > "$WORK/sdl/build-$sdk.log" 2>&1
+    sdl_without_camera_bluetooth_and_motion
+
+    xcodebuild -project "$WORK/sdl/src/Xcode/SDL/SDL.xcodeproj" -target SDL3 -configuration Release -sdk "$sdk" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO IPHONEOS_DEPLOYMENT_TARGET="$MINIMUM_OS" TVOS_DEPLOYMENT_TARGET="$MINIMUM_OS" SYMROOT="$WORK/sdl/out" CONFIG_FRAMEWORK_LDFLAGS=-Wl,-dead_strip_dylibs CODE_SIGNING_ALLOWED=NO "EXCLUDED_SOURCE_FILE_NAMES=*.metal" build > "$WORK/sdl/build-$sdk.log" 2>&1
 
     rm -rf "$OUT/$rid/SDL3.framework"
     mkdir -p "$OUT/$rid"
     cp -R "$WORK/sdl/out/Release-$sdk/SDL3.framework" "$OUT/$rid/SDL3.framework"
     rm -rf "$OUT/$rid/SDL3.framework/CMake" "$OUT/$rid/SDL3.framework/INSTALL.md" "$OUT/$rid/SDL3.framework/README.md"
+
+    privacy_manifest "$OUT/$rid/SDL3.framework" FileTimestamp=C617.1
 
     codesign --force --sign - "$OUT/$rid/SDL3.framework"
 }
@@ -159,6 +219,8 @@ framework module $ENGINE {
     export *
 }
 MAP
+
+    privacy_manifest "$folder" FileTimestamp=C617.1 SystemBootTime=35F9.1 DiskSpace=E174.1
 
     codesign --force --sign - "$folder"
 }

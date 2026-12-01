@@ -6,6 +6,7 @@
     <PublishAot>true</PublishAot>
     <PublishAotUsingRuntimePack>true</PublishAotUsingRuntimePack>
     <IsAotCompatible>true</IsAotCompatible>
+    <AppleMinOSVersion Condition="$(RuntimeIdentifier.StartsWith('ios')) Or $(RuntimeIdentifier.StartsWith('tvos'))">17.0</AppleMinOSVersion>
     <Version>3.0.6</Version>
   </PropertyGroup>
 

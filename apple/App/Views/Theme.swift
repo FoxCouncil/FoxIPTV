@@ -28,6 +28,8 @@ enum Theme
     static let captionSize: CGFloat = 20
     #endif
 
+    static let panel = Color(white: 0.07)
+
     static func stateColor(_ state: String) -> Color
     {
         switch state

@@ -204,6 +204,18 @@ final class CoreTests: XCTestCase
         XCTAssertNil(XmltvParser.time(""))
     }
 
+    func testLicenseTextsShipInTheApp()
+    {
+        XCTAssertEqual(License.all.map { $0.name }, ["FFMPEG-LICENSE.txt", "LICENSE.txt", "THIRD-PARTY-NOTICES.txt"])
+
+        for license in License.all
+        {
+            XCTAssertFalse(license.paragraphs.isEmpty, license.name)
+        }
+
+        XCTAssertTrue(License.all[0].paragraphs.joined().contains("GNU LESSER GENERAL PUBLIC LICENSE"))
+    }
+
     func testMosaicFillsTheScreen()
     {
         let cells = MosaicLayout.arrange([1.5, 0.75, 1.78, 1, 1.33], width: 1920, height: 1080)

@@ -74,7 +74,11 @@ struct HomeView: View
 
     private static let guideWidth: CGFloat = 820
 
+    private static let optionsWidth: CGFloat = 640
+
     @State private var lastMove = Date.distantPast
+
+    @State private var optionsShown = false
 
     private var layout: some View
     {
@@ -127,10 +131,10 @@ struct HomeView: View
                     model.switchProvider()
                 }
             }
-            .disabled(router.guideShown)
+            .disabled(router.guideShown || optionsShown)
             .ignoresSafeArea()
 
-            if model.osdShown && !router.guideShown
+            if model.osdShown && !router.guideShown && !optionsShown
             {
                 InfoBar()
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -140,20 +144,43 @@ struct HomeView: View
 
             if router.guideShown
             {
-                ChannelList
-                { channel in
-                    core.setChannel(channel)
-
-                    withAnimation
+                VStack(spacing: 0)
+                {
+                    HStack
                     {
-                        router.guideShown = false
+                        Text(core.currentService.title)
+                            .font(.headline)
+
+                        Spacer()
+
+                        Button
+                        {
+                            optionsShown = true
+                        }
+                        label:
+                        {
+                            Image(systemName: "ellipsis.circle")
+                        }
+                    }
+                    .padding(.horizontal, 40)
+                    .padding(.top, 40)
+
+                    ChannelList
+                    { channel in
+                        core.setChannel(channel)
+
+                        withAnimation
+                        {
+                            router.guideShown = false
+                        }
                     }
                 }
                 .frame(width: HomeView.guideWidth)
                 .frame(maxHeight: .infinity)
-                .background(.regularMaterial)
+                .background(Theme.panel)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .ignoresSafeArea()
+                .disabled(optionsShown)
                 .transition(.move(edge: .leading))
                 .onExitCommand
                 {
@@ -163,24 +190,100 @@ struct HomeView: View
                     }
                 }
             }
+
+            if optionsShown
+            {
+                VStack(alignment: .leading, spacing: 18)
+                {
+                    Text(core.currentChannel?.name ?? "Fox IPTV")
+                        .font(.headline)
+                        .lineLimit(1)
+                        .padding(.bottom, 12)
+
+                    option("Mute", model.muted, model.toggleMute)
+
+                    option("Closed Captioning", model.captions, model.toggleCaptions)
+
+                    option("Settings", false)
+                    {
+                        router.guideShown = false
+                        router.settingsShown = true
+                    }
+
+                    option("Switch Provider...", false)
+                    {
+                        router.guideShown = false
+
+                        model.switchProvider()
+                    }
+
+                    Spacer()
+                }
+                .padding(60)
+                .frame(width: HomeView.optionsWidth)
+                .frame(maxHeight: .infinity)
+                .background(Theme.panel)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .ignoresSafeArea()
+                .transition(.move(edge: .trailing))
+                .onExitCommand
+                {
+                    withAnimation
+                    {
+                        optionsShown = false
+                    }
+                }
+            }
         }
         .animation(.default, value: model.osdShown)
+        .animation(.default, value: optionsShown)
         .fullScreenCover(isPresented: $router.settingsShown)
         {
             SettingsScreen()
         }
     }
 
+    private func option(_ title: String, _ on: Bool, _ action: @escaping () -> Void) -> some View
+    {
+        Button
+        {
+            action()
+
+            optionsShown = false
+        }
+        label:
+        {
+            HStack
+            {
+                Text(title)
+
+                Spacer()
+
+                if on
+                {
+                    Image(systemName: "checkmark")
+                }
+            }
+        }
+    }
+
     private func move(_ direction: MoveCommandDirection)
     {
-        guard direction == .up || direction == .down, Date().timeIntervalSince(lastMove) > HomeView.moveGapSeconds else
+        guard Date().timeIntervalSince(lastMove) > HomeView.moveGapSeconds else
         {
             return
         }
 
         lastMove = Date()
 
-        core.changeChannel(up: direction == .up)
+        if direction == .up || direction == .down
+        {
+            core.changeChannel(up: direction == .up)
+        }
+        else if core.state == .running
+        {
+            optionsShown = true
+        }
     }
     #else
     private static let swipeDistance: CGFloat = 40
