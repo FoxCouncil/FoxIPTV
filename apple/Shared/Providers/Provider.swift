@@ -44,6 +44,8 @@ struct ProviderProgress
     var channels: (Int) -> Void = { _ in }
 
     var guide: (Int) -> Void = { _ in }
+
+    var lineup: ([Channel]) -> Void = { _ in }
 }
 
 typealias Lineup = (channels: [Channel], programmes: [Programme])

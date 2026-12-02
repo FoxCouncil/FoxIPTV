@@ -99,7 +99,7 @@ final class PlayerModel: ObservableObject
     {
         stream.stateChanged = { [weak self] state, detail in self?.onPlayerState(state, detail) }
         stream.captionChanged = { [weak self] text in self?.onCaption(text) }
-        stream.bufferChanged = { [weak self] percent in self?.buffer = percent }
+        stream.bufferChanged = { [weak self] percent in self?.setBuffer(percent) }
         stream.infoChanged = { [weak self] in self?.showTags() }
         stream.captionTracksChanged = { [weak self] in self?.captionTracks = self?.stream.captionTracks ?? [] }
         stream.setPreferredCaption(Storage.captionLanguage)
@@ -120,6 +120,14 @@ final class PlayerModel: ObservableObject
         RunLoop.main.add(tick, forMode: .common)
 
         timer = tick
+    }
+
+    private func setBuffer(_ percent: Int)
+    {
+        if percent != buffer
+        {
+            buffer = percent
+        }
     }
 
     func showOsd()

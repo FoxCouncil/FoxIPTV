@@ -10,9 +10,11 @@ struct ChannelList: View
 
     private static let settleNanoseconds: UInt64 = 200_000_000
 
-    let picked: (Channel) -> Void
+    private static let ghostRows = 8
 
     @EnvironmentObject private var core: TvCore
+
+    @EnvironmentObject private var router: AppRouter
 
     @State private var search = ""
 
@@ -43,15 +45,26 @@ struct ChannelList: View
 
                 Section
                 {
-                    ForEach(shown, id: \.index)
-                    { channel in
-                        row(channel)
-                            .id(channel.index)
+                    if core.state == .starting
+                    {
+                        ForEach(0 ..< ChannelList.ghostRows, id: \.self)
+                        { _ in
+                            GhostRow()
+                        }
+                    }
+                    else
+                    {
+                        ForEach(shown, id: \.index)
+                        { channel in
+                            row(channel)
+                                .id(channel.index)
+                        }
                     }
                 }
                 header:
                 {
                     Text(shown.count == 1 ? "1 station" : "\(shown.count) stations")
+                        .redacted(reason: core.state == .starting ? .placeholder : [])
                 }
             }
             #if os(iOS)
@@ -99,7 +112,15 @@ struct ChannelList: View
         { _, _ in
             refresh()
         }
+        .onChange(of: core.favoritesOnly)
+        { _, _ in
+            refresh()
+        }
         .onChange(of: core.channels.count)
+        { _, _ in
+            refresh()
+        }
+        .onChange(of: core.guideReady)
         { _, _ in
             refresh()
         }
@@ -107,7 +128,7 @@ struct ChannelList: View
 
     private var filterPicker: some View
     {
-        Picker("", selection: $filter)
+        Picker("", selection: Binding(get: { filter }, set: { chosen in choose(chosen) }))
         {
             ForEach(filters, id: \.value)
             { item in
@@ -116,21 +137,25 @@ struct ChannelList: View
         }
         .pickerStyle(.menu)
         .labelsHidden()
+        .accessibilityIdentifier("channel-filter")
     }
 
     private func row(_ channel: Channel) -> some View
     {
         let favourite = core.isFavorite(channel)
+        let current = channel === core.currentChannel
 
         return Button
         {
-            picked(channel)
+            pick(channel)
         }
         label:
         {
-            ChannelRow(channel: channel, programme: core.onNow(channel), favourite: favourite, current: channel === core.currentChannel)
+            ChannelRow(channel: channel, programme: core.onNow(channel), favourite: favourite, current: current, guideLoading: !core.guideReady && !core.isMediaChannel(channel))
         }
         .focused($focused, equals: channel.index)
+        .accessibilityIdentifier("channel-\(channel.index)")
+        .accessibilityAddTraits(current ? .isSelected : [])
         #if os(iOS)
         .buttonStyle(.plain)
         .swipeActions(edge: .leading)
@@ -144,15 +169,37 @@ struct ChannelList: View
                 Image(systemName: favourite ? "star.slash.fill" : "star.fill")
             }
             .tint(.yellow)
+            .accessibilityIdentifier("favorite-toggle")
         }
         #endif
+    }
+
+    private func pick(_ channel: Channel)
+    {
+        core.setChannel(channel)
+
+        #if os(tvOS)
+        withAnimation
+        {
+            router.guideShown = false
+        }
+        #else
+        router.guideShown = false
+        #endif
+    }
+
+    private func choose(_ chosen: String)
+    {
+        filter = chosen
+
+        core.setFavoriteMode(chosen == ChannelList.favoritesFilter)
     }
 
     private func builtFilters() -> [(value: String, label: String)]
     {
         var items: [(value: String, label: String)] = [(ChannelList.allChannels, "All Channels")]
 
-        if core.channels.contains(where: { core.favorites.contains($0.id) })
+        if core.hasFavorites
         {
             items.append((ChannelList.favoritesFilter, "Favorite Channels"))
         }
@@ -185,7 +232,11 @@ struct ChannelList: View
 
         filters = builtFilters()
 
-        if !filters.contains(where: { $0.value == filter })
+        if core.favoriteMode
+        {
+            filter = ChannelList.favoritesFilter
+        }
+        else if filter == ChannelList.favoritesFilter || !filters.contains(where: { $0.value == filter })
         {
             filter = ChannelList.allChannels
         }
@@ -202,7 +253,7 @@ struct ChannelList: View
 
         if filter == ChannelList.favoritesFilter
         {
-            return core.favorites.contains(channel.id)
+            return core.isFavorite(channel)
         }
 
         return (channel.group?.trimmed ?? "").lowercased() == filter.lowercased()

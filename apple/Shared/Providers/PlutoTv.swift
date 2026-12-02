@@ -16,6 +16,17 @@ final class PlutoTv: Provider, LiveTuner
 
     private static let guideBatch = 100
 
+    private static let exactTime: ISO8601DateFormatter =
+    {
+        let formatter = ISO8601DateFormatter()
+
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+
+        return formatter
+    }()
+
+    private static let wholeTime = ISO8601DateFormatter()
+
     private struct Session
     {
         var token: String?
@@ -77,9 +88,13 @@ final class PlutoTv: Provider, LiveTuner
 
         Log.info("[\(title)] \(channels.count) channels")
 
-        let programmes = try await guide(channels.map { $0.id }, headers)
+        let numbered = ProviderParts.numbered(channels)
 
-        return (ProviderParts.numbered(channels), programmes)
+        progress.lineup(numbered)
+
+        let programmes = try await guide(numbered.map { $0.id }, headers)
+
+        return (numbered, programmes)
     }
 
     func tune(_ channel: Channel) async throws -> URL?
@@ -160,18 +175,14 @@ final class PlutoTv: Provider, LiveTuner
         }
     }
 
-    private static func time(_ text: String?) -> Date?
+    static func time(_ text: String?) -> Date?
     {
         guard let text else
         {
             return nil
         }
 
-        let exact = ISO8601DateFormatter()
-
-        exact.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-
-        return exact.date(from: text) ?? ISO8601DateFormatter().date(from: text)
+        return exactTime.date(from: text) ?? wholeTime.date(from: text)
     }
 
     private static func logo(_ channel: Json) -> URL?

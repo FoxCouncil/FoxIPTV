@@ -62,9 +62,13 @@ final class PlexTv: Provider
 
         Log.info("[\(title)] \(channels.count) channels for this connection's region; the Region setting is \(ProviderParts.setting(data, "Region", "us"))")
 
+        let numbered = ProviderParts.numbered(channels)
+
+        progress.lineup(numbered)
+
         let programmes = await guide(gridKeys, headers)
 
-        return (ProviderParts.numbered(channels), programmes)
+        return (numbered, programmes)
     }
 
     private func guide(_ gridKeys: [(id: String, key: String)], _ headers: [String: String]) async -> [Programme]

@@ -47,9 +47,13 @@ final class RokuTv: Provider, LiveTuner
 
         Log.info("[\(title)] \(channels.count) channels for this connection's region; the Region setting is \(ProviderParts.setting(data, "Region", "us"))")
 
-        let programmes = await guide(channels.map { $0.id })
+        let numbered = ProviderParts.numbered(channels)
 
-        return (ProviderParts.numbered(channels), programmes)
+        progress.lineup(numbered)
+
+        let programmes = await guide(numbered.map { $0.id })
+
+        return (numbered, programmes)
     }
 
     func lineup(_ page: Json) -> [Channel]

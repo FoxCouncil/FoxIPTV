@@ -168,6 +168,8 @@ final class FreeTv: Provider
             return (channels, [])
         }
 
+        progress.lineup(channels)
+
         return (channels, try await ProviderParts.xmltvGuide(guideAddress, hours: FreeTv.cacheHours, progress: progress.guide))
     }
 
@@ -218,6 +220,8 @@ final class M3uPlaylist: Provider
         Log.info("[\(title)] Loaded \(playlist.entries.count) playlist entries")
 
         progress.channels(100)
+
+        progress.lineup(channels)
 
         let guide = try await ProviderParts.xmltvGuide(ProviderParts.setting(data, "Guide URL", playlist.guideUrls.first ?? ""), hours: hours, progress: progress.guide)
 

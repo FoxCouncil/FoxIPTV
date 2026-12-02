@@ -30,6 +30,18 @@ enum Storage
         }
     }
 
+    static var favoritesOnly: Bool
+    {
+        get
+        {
+            return defaults.bool(forKey: "FavoritesOnly")
+        }
+        set
+        {
+            defaults.set(newValue, forKey: "FavoritesOnly")
+        }
+    }
+
     static var ccEnabled: Bool
     {
         get

@@ -20,13 +20,23 @@ enum Theme
     static let cornerRadius: CGFloat = 28
 
     static let captionSize: CGFloat = 44
+
+    static let ghostNameWidth: CGFloat = 300
+
+    static let ghostTitleWidth: CGFloat = 220
     #else
     static let logoSize = CGSize(width: 64, height: 36)
 
     static let cornerRadius: CGFloat = 16
 
     static let captionSize: CGFloat = 20
+
+    static let ghostNameWidth: CGFloat = 150
+
+    static let ghostTitleWidth: CGFloat = 110
     #endif
+
+    static let ghost = Color.white.opacity(0.12)
 
     static let panel = Color(white: 0.07)
 
@@ -105,6 +115,8 @@ struct ChannelRow: View
 
     let current: Bool
 
+    var guideLoading = false
+
     var body: some View
     {
         HStack(spacing: 14)
@@ -141,6 +153,12 @@ struct ChannelRow: View
 
                     ProgressView(value: Theme.done(programme))
                 }
+                else if guideLoading
+                {
+                    GhostLine(width: Theme.ghostTitleWidth)
+                        .font(.subheadline)
+                        .accessibilityIdentifier("guide-placeholder")
+                }
             }
 
             Spacer(minLength: 0)
@@ -157,6 +175,45 @@ struct ChannelRow: View
                     .foregroundStyle(.tint)
             }
         }
+    }
+}
+
+struct GhostLine: View
+{
+    let width: CGFloat
+
+    var body: some View
+    {
+        Text(" ")
+            .frame(width: width, alignment: .leading)
+            .background(Theme.ghost, in: RoundedRectangle(cornerRadius: 4))
+            .accessibilityElement(children: .ignore)
+    }
+}
+
+struct GhostRow: View
+{
+    var body: some View
+    {
+        HStack(spacing: 14)
+        {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color.white.opacity(0.08))
+                .frame(width: Theme.logoSize.width, height: Theme.logoSize.height)
+
+            VStack(alignment: .leading, spacing: 3)
+            {
+                GhostLine(width: Theme.ghostNameWidth)
+                    .fontWeight(.semibold)
+
+                GhostLine(width: Theme.ghostTitleWidth)
+                    .font(.subheadline)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityIdentifier("channel-placeholder")
     }
 }
 
@@ -193,6 +250,15 @@ struct InfoBar: View
                             .lineLimit(1)
 
                         ProgressView(value: Theme.done(programme))
+                    }
+                    else if !core.guideReady && !core.isMediaChannel(channel)
+                    {
+                        GhostLine(width: Theme.ghostNameWidth)
+                            .font(.subheadline)
+                            .accessibilityIdentifier("guide-placeholder")
+
+                        GhostLine(width: Theme.ghostTitleWidth)
+                            .font(.caption)
                     }
                 }
 

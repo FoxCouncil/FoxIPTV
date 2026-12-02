@@ -87,9 +87,9 @@ struct PlayerStage: View
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
 
-            if core.state == .starting
+            if core.failure != nil
             {
-                loading
+                failed
             }
             else if let message = model.statusMessage
             {
@@ -102,32 +102,36 @@ struct PlayerStage: View
                     .padding(16)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             }
+
+            if core.state != .none && !core.guideReady && core.failure == nil
+            {
+                LoadBar(loading: core.loading)
+            }
         }
         .clipped()
     }
 
-    private var loading: some View
+    private struct LoadBar: View
     {
-        VStack(alignment: .leading, spacing: 14)
+        @ObservedObject var loading: LoadProgress
+
+        var body: some View
         {
-            if core.failure == nil
-            {
-                Text("Loading")
-                    .font(.headline)
-
-                ProgressView("Channels", value: Double(core.channelsLoaded), total: 100)
-
-                ProgressView("Guide", value: Double(core.guideLoaded), total: 100)
-            }
-            else
-            {
-                Text("Provider failed to load")
-                    .font(.headline)
-            }
+            ProgressView(value: loading.done)
+                .progressViewStyle(.linear)
+                .tint(Color.white.opacity(0.5))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .allowsHitTesting(false)
+                .accessibilityIdentifier("load-bar")
         }
-        .padding(24)
-        .frame(maxWidth: 420)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
-        .padding(24)
+    }
+
+    private var failed: some View
+    {
+        Text("Provider failed to load")
+            .font(.headline)
+            .padding(24)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
+            .padding(24)
     }
 }

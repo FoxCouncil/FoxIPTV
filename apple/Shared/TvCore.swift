@@ -13,6 +13,35 @@ enum TvCoreState
 }
 
 @MainActor
+final class LoadProgress: ObservableObject
+{
+    @Published private(set) var channels = 0
+
+    @Published private(set) var guide = 0
+
+    var done: Double
+    {
+        return Double(channels + guide) / 200
+    }
+
+    func set(channels percent: Int)
+    {
+        if percent != channels
+        {
+            channels = percent
+        }
+    }
+
+    func set(guide percent: Int)
+    {
+        if percent != guide
+        {
+            guide = percent
+        }
+    }
+}
+
+@MainActor
 final class TvCore: ObservableObject
 {
     static let shared = TvCore()
@@ -35,9 +64,7 @@ final class TvCore: ObservableObject
 
     @Published private(set) var failure: String?
 
-    @Published private(set) var channelsLoaded = 0
-
-    @Published private(set) var guideLoaded = 0
+    let loading = LoadProgress()
 
     @Published private(set) var channels: [Channel] = []
 
@@ -47,7 +74,13 @@ final class TvCore: ObservableObject
 
     @Published private(set) var currentProgramme: Programme?
 
-    @Published private(set) var favorites: [String] = []
+    @Published private(set) var favorites = Set<String>()
+
+    @Published private(set) var favoritesOnly = Storage.favoritesOnly
+
+    @Published private(set) var guideReady = false
+
+    private var sharedIds = Set<String>()
 
     private var guide: [String: [Programme]] = [:]
 
@@ -66,8 +99,8 @@ final class TvCore: ObservableObject
         for service in services
         {
             service.progress = ProviderProgress(
-                channels: { [weak self] percent in Task { @MainActor in self?.channelsLoaded = percent } },
-                guide: { [weak self] percent in Task { @MainActor in self?.guideLoaded = percent } })
+                channels: { [weak self] percent in Task { @MainActor in self?.loading.set(channels: percent) } },
+                guide: { [weak self] percent in Task { @MainActor in self?.loading.set(guide: percent) } })
         }
 
         serviceSelected = services.firstIndex { $0.id == Storage.provider } ?? 0
@@ -104,15 +137,19 @@ final class TvCore: ObservableObject
 
         state = .starting
         failure = nil
-        channelsLoaded = 0
-        guideLoaded = 0
+        loading.set(channels: 0)
+        loading.set(guide: 0)
         run += 1
+
+        guideReady = false
 
         let thisRun = run
         let service = currentService
 
-        favorites = Storage.list(favoritesName)
+        favorites = Set(Storage.list(favoritesName))
         protectedStreams = TvCore.listSet(Storage.list(protectedName))
+
+        service.progress.lineup = { [weak self] list in Task { @MainActor in self?.goLive(list, thisRun) } }
 
         Log.debug("[\(service.title)] Process(): Starting data processing...")
 
@@ -127,29 +164,8 @@ final class TvCore: ObservableObject
 
             Log.info("[TVCore] Start(): \(result.channels.count) channel(s), \(result.programmes.count) programme(s) from \(service.title)")
 
-            let uniqueIds = TvCore.uniqueIds(result.channels)
-            let listed = protectedStreams
-            let kept = result.channels.filter { !TvCore.isListed(listed, $0, uniqueIds) }
-
-            if kept.count < result.channels.count
-            {
-                Log.info("[TVCore] Start(): \(result.channels.count - kept.count) copy-protected channel(s) left out")
-            }
-
-            guide = Dictionary(grouping: result.programmes, by: { $0.channel }).mapValues { $0.sorted { $0.start < $1.start } }
-            channels = [Channel(index: 0, id: TvCore.mediaChannelId, name: "My Media", group: nil, stream: nil)] + kept
-            state = .running
-
-            let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in Task { @MainActor in self?.programmeTick() } }
-
-            RunLoop.main.add(timer, forMode: .common)
-
-            programmeTimer = timer
-
-            if !channels.isEmpty
-            {
-                setChannel(Storage.channel)
-            }
+            goLive(result.channels, thisRun)
+            addGuide(result.programmes)
         }
         catch
         {
@@ -158,10 +174,60 @@ final class TvCore: ObservableObject
                 return
             }
 
+            if state == .running
+            {
+                Log.error("[TVCore] Guide failed to load: \(error.localizedDescription)")
+
+                addGuide([])
+
+                return
+            }
+
             Log.error("[TVCore] Provider failed to load: \(error.localizedDescription)")
 
             failure = error.localizedDescription
         }
+    }
+
+    private func goLive(_ list: [Channel], _ thisRun: Int)
+    {
+        guard thisRun == run, state == .starting else
+        {
+            return
+        }
+
+        sharedIds = Favorites.sharedIds(list)
+
+        let uniqueIds = TvCore.uniqueIds(list)
+        let listed = protectedStreams
+        let kept = list.filter { !TvCore.isListed(listed, $0, uniqueIds) }
+
+        if kept.count < list.count
+        {
+            Log.info("[TVCore] Start(): \(list.count - kept.count) copy-protected channel(s) left out")
+        }
+
+        channels = [Channel(index: 0, id: TvCore.mediaChannelId, name: "My Media", group: nil, stream: nil)] + kept
+        state = .running
+
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in Task { @MainActor in self?.programmeTick() } }
+
+        RunLoop.main.add(timer, forMode: .common)
+
+        programmeTimer = timer
+
+        if !channels.isEmpty
+        {
+            setChannel(Storage.channel)
+        }
+    }
+
+    private func addGuide(_ programmes: [Programme])
+    {
+        guide = Dictionary(grouping: programmes, by: { $0.channel }).mapValues { $0.sorted { $0.start < $1.start } }
+        guideReady = true
+
+        programmeTick()
     }
 
     func resumeSavedProvider() async
@@ -210,6 +276,7 @@ final class TvCore: ObservableObject
         programmeTimer = nil
 
         guide = [:]
+        guideReady = false
         channels = []
         currentChannel = nil
         currentChannelIndex = 0
@@ -247,22 +314,18 @@ final class TvCore: ObservableObject
             return
         }
 
+        var from = currentChannelIndex
+
         if protectedGapAt >= 0, let current = currentChannel, !channels.contains(where: { $0 === current })
         {
-            let target = up ? protectedGapAt : protectedGapAt - 1
-
-            setChannel((target % count + count) % count)
-
-            return
+            from = up ? protectedGapAt - 1 : protectedGapAt
         }
 
-        if up
+        let onlyFavorites = favoriteMode
+
+        if let next = Favorites.next(count: count, from: from, up: up, allowed: { !onlyFavorites || isFavorite(channels[$0]) })
         {
-            setChannel(currentChannelIndex + 1 >= count ? 0 : currentChannelIndex + 1)
-        }
-        else
-        {
-            setChannel(currentChannelIndex == 0 ? count - 1 : currentChannelIndex - 1)
+            setChannel(next)
         }
     }
 
@@ -310,25 +373,47 @@ final class TvCore: ObservableObject
 
     func isFavorite(_ channel: Channel) -> Bool
     {
-        return favorites.contains(channel.id)
+        return Favorites.contains(favorites, channel)
+    }
+
+    var favoriteMode: Bool
+    {
+        return favoritesOnly && hasFavorites
+    }
+
+    var hasFavorites: Bool
+    {
+        return channels.contains { isFavorite($0) }
+    }
+
+    func setFavoriteMode(_ on: Bool)
+    {
+        if favoritesOnly == on
+        {
+            return
+        }
+
+        Log.info("[TVCore] Favorite mode turned \(on ? "on" : "off")")
+
+        favoritesOnly = on
+
+        Storage.favoritesOnly = on
     }
 
     func toggleFavorite(_ channel: Channel)
     {
-        if let position = favorites.firstIndex(of: channel.id)
-        {
-            Log.debug("[TVCore] RemoveFavoriteChannel(\(channel.id))")
+        let hadFavorites = hasFavorites
 
-            favorites.remove(at: position)
-        }
-        else
-        {
-            Log.debug("[TVCore] AddFavoriteChannel(\(channel.id))")
+        Favorites.toggle(&favorites, channel, channels, sharedIds)
 
-            favorites.append(channel.id)
+        Log.debug("[TVCore] ToggleFavorite(\(channel.index) \(channel.name)): \(isFavorite(channel) ? "on" : "off")")
+
+        if !hadFavorites || !hasFavorites
+        {
+            setFavoriteMode(false)
         }
 
-        Storage.setList(favoritesName, favorites)
+        Storage.setList(favoritesName, favorites.sorted())
     }
 
     func markProtected(_ channel: Channel?)

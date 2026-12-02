@@ -165,15 +165,7 @@ struct HomeView: View
                     .padding(.horizontal, 40)
                     .padding(.top, 40)
 
-                    ChannelList
-                    { channel in
-                        core.setChannel(channel)
-
-                        withAnimation
-                        {
-                            router.guideShown = false
-                        }
-                    }
+                    ChannelList()
                 }
                 .frame(width: HomeView.guideWidth)
                 .frame(maxHeight: .infinity)
@@ -348,12 +340,7 @@ struct HomeView: View
 
     private var channels: some View
     {
-        ChannelList
-        { channel in
-            core.setChannel(channel)
-
-            router.guideShown = false
-        }
+        ChannelList()
         .navigationTitle(core.currentService.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar

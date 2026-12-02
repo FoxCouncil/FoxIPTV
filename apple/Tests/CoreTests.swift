@@ -204,6 +204,96 @@ final class CoreTests: XCTestCase
         XCTAssertNil(XmltvParser.time(""))
     }
 
+    func testPlutoTimesReadFastWithAndWithoutFractions()
+    {
+        let parses = 20000
+        let text = "2026-09-25T18:00:00.000Z"
+
+        XCTAssertEqual(PlutoTv.time(text), Date(timeIntervalSince1970: 1790359200))
+        XCTAssertEqual(PlutoTv.time("2026-09-25T18:00:00Z"), Date(timeIntervalSince1970: 1790359200))
+        XCTAssertNil(PlutoTv.time("not a time"))
+        XCTAssertNil(PlutoTv.time(nil))
+
+        let shared = Date()
+
+        for _ in 0 ..< parses
+        {
+            _ = PlutoTv.time(text)
+        }
+
+        let sharedSeconds = Date().timeIntervalSince(shared)
+        let fresh = Date()
+
+        for _ in 0 ..< parses
+        {
+            let formatter = ISO8601DateFormatter()
+
+            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+
+            _ = formatter.date(from: text)
+        }
+
+        let freshSeconds = Date().timeIntervalSince(fresh)
+
+        print("Pluto times: \(parses) reads took \(String(format: "%.3f", sharedSeconds)) s, \(String(format: "%.3f", freshSeconds)) s with a new formatter each time")
+
+        XCTAssertLessThan(sharedSeconds * 3, freshSeconds)
+    }
+
+    func testSharedOrMissingIdsStarOneChannelOnly()
+    {
+        let channels = [made("same", "1"), made("same", "2"), made("", "3"), made("", "4"), made("own", "5")]
+        let shared = Favorites.sharedIds(channels)
+        var favorites = Set<String>()
+
+        for index in [1, 2, 4]
+        {
+            Favorites.toggle(&favorites, channels[index], channels, shared)
+        }
+
+        XCTAssertEqual(channels.map { Favorites.contains(favorites, $0) }, [false, true, true, false, true])
+        XCTAssertTrue(favorites.contains("own"))
+
+        for index in [1, 2, 4]
+        {
+            Favorites.toggle(&favorites, channels[index], channels, shared)
+        }
+
+        XCTAssertTrue(favorites.isEmpty)
+    }
+
+    func testOldSharedStarStaysOnTheOthersWhenOneIsRemoved()
+    {
+        for id in ["same", ""]
+        {
+            let channels = [made(id, "1"), made(id, "2"), made(id, "3")]
+            var favorites: Set<String> = [id]
+
+            XCTAssertEqual(channels.map { Favorites.contains(favorites, $0) }, [true, true, true])
+
+            Favorites.toggle(&favorites, channels[1], channels, Favorites.sharedIds(channels))
+
+            XCTAssertEqual(channels.map { Favorites.contains(favorites, $0) }, [true, false, true])
+        }
+    }
+
+    func testNextSkipsWhatIsNotAllowedAndWraps()
+    {
+        let allowed: Set<Int> = [1, 4]
+
+        XCTAssertEqual(Favorites.next(count: 6, from: 1, up: true) { allowed.contains($0) }, 4)
+        XCTAssertEqual(Favorites.next(count: 6, from: 4, up: true) { allowed.contains($0) }, 1)
+        XCTAssertEqual(Favorites.next(count: 6, from: 2, up: false) { allowed.contains($0) }, 1)
+        XCTAssertEqual(Favorites.next(count: 6, from: 0, up: false) { _ in true }, 5)
+        XCTAssertNil(Favorites.next(count: 6, from: 0, up: true) { _ in false })
+        XCTAssertNil(Favorites.next(count: 0, from: 0, up: true) { _ in true })
+    }
+
+    private func made(_ id: String, _ stream: String) -> Channel
+    {
+        return Channel(id: id, name: "", group: nil, stream: URL(string: "https://one.example/\(stream).m3u8"))
+    }
+
     func testLicenseTextsShipInTheApp()
     {
         XCTAssertEqual(License.all.map { $0.name }, ["FFMPEG-LICENSE.txt", "LICENSE.txt", "THIRD-PARTY-NOTICES.txt"])

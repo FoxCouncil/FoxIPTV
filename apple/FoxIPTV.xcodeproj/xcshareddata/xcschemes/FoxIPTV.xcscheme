@@ -45,6 +45,16 @@
                ReferencedContainer = "container:FoxIPTV.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "F01A7B000000000000000042"
+               BuildableName = "FoxIPTVUITests.xctest"
+               BlueprintName = "FoxIPTVUITests"
+               ReferencedContainer = "container:FoxIPTV.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

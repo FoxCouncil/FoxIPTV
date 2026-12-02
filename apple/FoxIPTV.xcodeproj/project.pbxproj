@@ -27,6 +27,7 @@
 		F01A7B000000000000000307 /* avfilter.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = F01A7B000000000000000107 /* avfilter.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		F01A7B00000000000000020F /* FFMPEG-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = F01A7B00000000000000010F /* FFMPEG-LICENSE.txt */; };
 		F01A7B000000000000000035 /* Media in Resources */ = {isa = PBXBuildFile; fileRef = F01A7B00000000000000000D /* Media */; };
+		F01A7B000000000000000036 /* Media in Resources */ = {isa = PBXBuildFile; fileRef = F01A7B00000000000000000D /* Media */; };
 		F01A7B000000000000000210 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = F01A7B000000000000000110 /* LICENSE */; };
 		F01A7B000000000000000211 /* THIRD-PARTY-NOTICES.txt in Resources */ = {isa = PBXBuildFile; fileRef = F01A7B000000000000000111 /* THIRD-PARTY-NOTICES.txt */; };
 /* End PBXBuildFile section */
@@ -38,6 +39,7 @@
 		F01A7B000000000000000007 /* Flags */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Flags; path = ../src/FoxIPTV/Assets/Flags; sourceTree = "<group>"; };
 		F01A7B00000000000000000A /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 		F01A7B00000000000000000B /* FoxIPTVTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FoxIPTVTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		F01A7B00000000000000000C /* FoxIPTVUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FoxIPTVUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		F01A7B000000000000000100 /* FoxIPTVEngine.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = FoxIPTVEngine.xcframework; path = ../native/apple/FoxIPTVEngine.xcframework; sourceTree = "<group>"; };
 		F01A7B000000000000000101 /* SDL3.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = SDL3.xcframework; path = ../native/apple/SDL3.xcframework; sourceTree = "<group>"; };
 		F01A7B000000000000000102 /* avutil.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = avutil.xcframework; path = ../native/apple/avutil.xcframework; sourceTree = "<group>"; };
@@ -68,10 +70,27 @@
 			path = Tests;
 			sourceTree = "<group>";
 		};
+		F01A7B000000000000000008 /* TestSupport */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TestSupport;
+			sourceTree = "<group>";
+		};
+		F01A7B000000000000000009 /* UITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = UITests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXContainerItemProxy section */
 		F01A7B000000000000000080 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F01A7B000000000000000050 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F01A7B000000000000000040;
+			remoteInfo = FoxIPTV;
+		};
+		F01A7B000000000000000082 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = F01A7B000000000000000050 /* Project object */;
 			proxyType = 1;
@@ -124,6 +143,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F01A7B000000000000000028 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -133,6 +159,8 @@
 				F01A7B000000000000000004 /* App */,
 				F01A7B000000000000000003 /* Shared */,
 				F01A7B000000000000000005 /* Tests */,
+				F01A7B000000000000000008 /* TestSupport */,
+				F01A7B000000000000000009 /* UITests */,
 				F01A7B000000000000000012 /* Assets */,
 				F01A7B000000000000000002 /* Info.plist */,
 				F01A7B00000000000000000A /* Config.xcconfig */,
@@ -145,6 +173,7 @@
 			children = (
 				F01A7B000000000000000001 /* FoxIPTV.app */,
 				F01A7B00000000000000000B /* FoxIPTVTests.xctest */,
+				F01A7B00000000000000000C /* FoxIPTVUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -212,6 +241,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				F01A7B000000000000000005 /* Tests */,
+				F01A7B000000000000000008 /* TestSupport */,
 			);
 			name = FoxIPTVTests;
 			packageProductDependencies = (
@@ -219,6 +249,30 @@
 			productName = FoxIPTVTests;
 			productReference = F01A7B00000000000000000B /* FoxIPTVTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		F01A7B000000000000000042 /* FoxIPTVUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F01A7B000000000000000073 /* Build configuration list for PBXNativeTarget "FoxIPTVUITests" */;
+			buildPhases = (
+				F01A7B000000000000000027 /* Sources */,
+				F01A7B000000000000000028 /* Frameworks */,
+				F01A7B000000000000000029 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F01A7B000000000000000083 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				F01A7B000000000000000009 /* UITests */,
+				F01A7B000000000000000008 /* TestSupport */,
+			);
+			name = FoxIPTVUITests;
+			packageProductDependencies = (
+			);
+			productName = FoxIPTVUITests;
+			productReference = F01A7B00000000000000000C /* FoxIPTVUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
 		};
 /* End PBXNativeTarget section */
 
@@ -234,6 +288,10 @@
 						CreatedOnToolsVersion = 26.0;
 					};
 					F01A7B000000000000000041 = {
+						CreatedOnToolsVersion = 26.0;
+						TestTargetID = F01A7B000000000000000040;
+					};
+					F01A7B000000000000000042 = {
 						CreatedOnToolsVersion = 26.0;
 						TestTargetID = F01A7B000000000000000040;
 					};
@@ -255,6 +313,7 @@
 			targets = (
 				F01A7B000000000000000040 /* FoxIPTV */,
 				F01A7B000000000000000041 /* FoxIPTVTests */,
+				F01A7B000000000000000042 /* FoxIPTVUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -280,6 +339,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F01A7B000000000000000029 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F01A7B000000000000000036 /* Media in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -297,6 +364,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F01A7B000000000000000027 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -304,6 +378,11 @@
 			isa = PBXTargetDependency;
 			target = F01A7B000000000000000040 /* FoxIPTV */;
 			targetProxy = F01A7B000000000000000080 /* PBXContainerItemProxy */;
+		};
+		F01A7B000000000000000083 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F01A7B000000000000000040 /* FoxIPTV */;
+			targetProxy = F01A7B000000000000000082 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -464,6 +543,44 @@
 			};
 			name = Release;
 		};
+		F01A7B000000000000000066 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F01A7B00000000000000000A /* Config.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 3.0.6;
+				PRODUCT_BUNDLE_IDENTIFIER = com.foxcouncil.foxiptv.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2,3";
+				TEST_TARGET_NAME = FoxIPTV;
+			};
+			name = Debug;
+		};
+		F01A7B000000000000000067 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F01A7B00000000000000000A /* Config.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 3.0.6;
+				PRODUCT_BUNDLE_IDENTIFIER = com.foxcouncil.foxiptv.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2,3";
+				TEST_TARGET_NAME = FoxIPTV;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -490,6 +607,15 @@
 			buildConfigurations = (
 				F01A7B000000000000000064 /* Debug */,
 				F01A7B000000000000000065 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F01A7B000000000000000073 /* Build configuration list for PBXNativeTarget "FoxIPTVUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F01A7B000000000000000066 /* Debug */,
+				F01A7B000000000000000067 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
