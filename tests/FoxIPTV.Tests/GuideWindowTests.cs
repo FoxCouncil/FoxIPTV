@@ -67,6 +67,7 @@ namespace FoxIPTV.Tests
             SetCore(nameof(TvCore.CurrentChannel), null);
             SetCore(nameof(TvCore.CurrentChannelIndex), 0u);
             TvCore.ChannelFavorites.Clear();
+            TvCore.Settings.FavoritesOnly = false;
         }
 
         private static void ClearChannels()
@@ -78,6 +79,7 @@ namespace FoxIPTV.Tests
             SetCore(nameof(TvCore.CurrentChannel), null);
             SetCore(nameof(TvCore.CurrentChannelIndex), 0u);
             TvCore.ChannelFavorites.Clear();
+            TvCore.Settings.FavoritesOnly = false;
         }
 
         private static (GuideWindow Window, GuideView Guide) OpenGuide()
@@ -196,6 +198,87 @@ namespace FoxIPTV.Tests
                 combo.SelectedIndex = labels.IndexOf("Favorite Channels");
 
                 Assert.Equal(1, guide.ShownCount);
+            }
+            finally
+            {
+                ClearChannels();
+            }
+        }
+
+        [AvaloniaFact]
+        public void FavoriteFilter_MakesChannelUpAndDownUseFavoritesOnly()
+        {
+            LoadChannels();
+
+            try
+            {
+                TvCore.ChannelFavorites.Add("a");
+                TvCore.ChannelFavorites.Add("c");
+
+                var (window, guide) = OpenGuide();
+                var combo = window.FindControl<ComboBox>("FilterCombo");
+                var labels = combo.ItemsSource.Cast<string>().ToList();
+
+                TvCore.SetChannel(0);
+                TvCore.ChangeChannel(true);
+
+                Assert.Equal("b", TvCore.CurrentChannel.Id);
+
+                combo.SelectedIndex = labels.IndexOf("Favorite Channels");
+
+                Assert.True(TvCore.FavoriteMode);
+
+                TvCore.ChangeChannel(true);
+
+                Assert.Equal("c", TvCore.CurrentChannel.Id);
+
+                TvCore.ChangeChannel(true);
+
+                Assert.Equal("a", TvCore.CurrentChannel.Id);
+
+                TvCore.ChangeChannel(false);
+
+                Assert.Equal("c", TvCore.CurrentChannel.Id);
+
+                window.Hide();
+
+                var (again, guideAgain) = OpenGuide();
+
+                Assert.Equal("Favorite Channels", again.FindControl<ComboBox>("FilterCombo").SelectedItem);
+                Assert.Equal(2, guideAgain.ShownCount);
+
+                again.FindControl<ComboBox>("FilterCombo").SelectedIndex = 0;
+
+                Assert.False(TvCore.FavoriteMode);
+
+                TvCore.ChangeChannel(false);
+
+                Assert.Equal("b", TvCore.CurrentChannel.Id);
+            }
+            finally
+            {
+                ClearChannels();
+            }
+        }
+
+        [AvaloniaFact]
+        public void DoubleClickingAShow_TunesTheChannelInThatRow()
+        {
+            LoadChannels();
+
+            try
+            {
+                TvCore.Channels[1].Id = "a";
+
+                var (window, guide) = OpenGuide();
+                var point = InGuide(window, guide, guide.Bounds.Width / 2, 1);
+
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+
+                Assert.Same(TvCore.Channels[1], TvCore.CurrentChannel);
             }
             finally
             {

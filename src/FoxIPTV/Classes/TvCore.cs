@@ -44,6 +44,8 @@ namespace FoxIPTV.Classes
 
         private static readonly HashSet<string> _unwritableLists = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        private static HashSet<string> _sharedIds = new HashSet<string>(StringComparer.Ordinal);
+
         private static int _protectedGapAt = -1;
 
         /// <summary>A non win forms timer at 100ms intervals</summary>
@@ -86,7 +88,7 @@ namespace FoxIPTV.Classes
         public static List<IService> Services { get; } = new List<IService>();
 
         /// <summary>In-memory storage of user channel favorties</summary>
-        public static List<string> ChannelFavorites { get; } = new List<string>();
+        public static HashSet<string> ChannelFavorites { get; } = new HashSet<string>(StringComparer.Ordinal);
 
         /// <summary>A readonly value of the current path of the executable file</summary>
         public static string ExePath => AppDomain.CurrentDomain.BaseDirectory;
@@ -319,6 +321,9 @@ namespace FoxIPTV.Classes
 
             // Build the zero index map to the actual channel numbers
             var uniqueIds = UniqueIds(Channels);
+
+            _sharedIds = Favorites.SharedIds(Channels);
+
             var protectedCount = Channels.RemoveAll(x => IsListed(_protectedStreams, x, uniqueIds));
             var hiddenCount = Channels.RemoveAll(x => IsListed(_hiddenStreams, x, uniqueIds));
 
@@ -357,32 +362,19 @@ namespace FoxIPTV.Classes
                 return;
             }
 
+            var from = (int)CurrentChannelIndex;
+
             if (_protectedGapAt >= 0 && !Channels.Contains(CurrentChannel))
             {
-                var count = ChannelIndexList.Count;
-                var target = direction ? _protectedGapAt : _protectedGapAt - 1;
-
-                SetChannel((uint)((target % count + count) % count));
-
-                return;
+                from = direction ? _protectedGapAt - 1 : _protectedGapAt;
             }
 
-            if (direction)
-            {
-                var newIdx = CurrentChannelIndex + 1;
+            var favoritesOnly = FavoriteMode;
+            var next = Favorites.Next(ChannelIndexList.Count, from, direction, x => !favoritesOnly || IsFavorite(Channels[x]));
 
-                SetChannel(newIdx >= ChannelIndexList.Count ? 0 : newIdx);
-            }
-            else
+            if (next >= 0)
             {
-                if (CurrentChannelIndex == 0)
-                {
-                    SetChannel((uint)ChannelIndexList.Count - 1);
-                }
-                else
-                {
-                    SetChannel(CurrentChannelIndex - 1);
-                }
+                SetChannel((uint)next);
             }
         }
 
@@ -421,29 +413,41 @@ namespace FoxIPTV.Classes
             ChannelChanged?.Invoke(channelIndex);
         }
 
-        /// <summary>Add a favorite channel using the channel string based ID</summary>
-        /// <param name="channelId">A string based key for the channel to favorite</param>
-        public static void AddFavoriteChannel(string channelId)
-        {
-            LogDebug($"[TVCore] AddFavoriteChannel({channelId})");
+        public static bool FavoriteMode => Settings.FavoritesOnly && HasFavorites;
 
-            if (!ChannelFavorites.Contains(channelId))
+        private static bool HasFavorites => Channels != null && Channels.Any(IsFavorite);
+
+        public static bool IsFavorite(Channel channel) => Favorites.Contains(ChannelFavorites, channel);
+
+        public static void SetFavoriteMode(bool on)
+        {
+            if (Settings.FavoritesOnly == on)
             {
-                ChannelFavorites.Add(channelId);
+                return;
             }
 
-            FavoritesSave();
+            LogInfo($"[TVCore] Favorite mode turned {(on ? "on" : "off")}");
+
+            Settings.FavoritesOnly = on;
+            Settings.Save();
         }
 
-        /// <summary>Remove a favorite channel using the channel string based ID</summary>
-        /// <param name="channelId">A string based key for the channel to un-favorite</param>
-        public static void RemoveFavoriteChannel(string channelId)
+        public static void ToggleFavorite(Channel channel)
         {
-            LogDebug($"[TVCore] RemoveFavoriteChannel({channelId})");
-
-            if (ChannelFavorites.Contains(channelId))
+            if (channel == null || Channels == null)
             {
-                ChannelFavorites.Remove(channelId);
+                return;
+            }
+
+            var hadFavorites = HasFavorites;
+
+            Favorites.Toggle(ChannelFavorites, channel, Channels, _sharedIds);
+
+            LogDebug($"[TVCore] ToggleFavorite({channel.Index} {channel.Name}): {(IsFavorite(channel) ? "on" : "off")}");
+
+            if (!hadFavorites || !HasFavorites)
+            {
+                SetFavoriteMode(false);
             }
 
             FavoritesSave();
@@ -487,7 +491,7 @@ namespace FoxIPTV.Classes
         private static void FavoritesLoad()
         {
             ChannelFavorites.Clear();
-            ChannelFavorites.AddRange(ReadList(File.Exists(FavoritesFilePath) ? FavoritesFilePath : Path.Combine(UserStoragePath, ChannelFavoritesFilename)));
+            ChannelFavorites.UnionWith(ReadList(File.Exists(FavoritesFilePath) ? FavoritesFilePath : Path.Combine(UserStoragePath, ChannelFavoritesFilename)));
         }
 
         /// <summary>Load the image blacklist data from the user storage location</summary>

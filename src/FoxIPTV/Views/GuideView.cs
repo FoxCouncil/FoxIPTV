@@ -241,7 +241,7 @@ namespace FoxIPTV.Views
 
             if (_filter == FavoritesFilter)
             {
-                return TvCore.ChannelFavorites.Contains(channel.Id);
+                return TvCore.IsFavorite(channel);
             }
 
             return string.Equals(channel.Group?.Trim() ?? string.Empty, _filter, StringComparison.OrdinalIgnoreCase);
@@ -484,7 +484,7 @@ namespace FoxIPTV.Views
                     g.FillRectangle(currentRowBrush, new Rect(0, y, width, RowHeight));
                 }
 
-                var favourite = TvCore.ChannelFavorites.Contains(channel.Id);
+                var favourite = TvCore.IsFavorite(channel);
 
                 DrawText(g, favourite ? "\u2605" : "\u2606", 17, FontWeight.Normal, favourite ? Colors.Gold : MutedText, new Rect(0, y, StarWidth, RowHeight), TextAlignment.Center);
                 DrawText(g, TvCore.ChannelIndexList[channelIndex].ToString(), 19, FontWeight.Bold, isCurrent ? Colors.Lime : Text, new Rect(StarWidth, y, NumberWidth, RowHeight), TextAlignment.Center);
@@ -539,7 +539,7 @@ namespace FoxIPTV.Views
                             DrawText(g, $"{programme.Start.ToLocalTime():h:mm}-{programme.Stop.ToLocalTime():h:mm tt}", 11, FontWeight.Normal, MutedText, new Rect(label.X, label.Bottom - 16, label.Width, 16), centreVertically: false);
                         }
 
-                        _hits.Add(Tuple.Create(block, (object)programme));
+                        _hits.Add(Tuple.Create(block, (object)new ProgrammeHit(channel, programme)));
                     }
                 }
 
@@ -689,17 +689,15 @@ namespace FoxIPTV.Views
 
                 Selected?.Invoke(channel, OnNow(channel));
             }
-            else if (hit is Programme programme)
+            else if (hit is ProgrammeHit show)
             {
-                var owner = TvCore.Channels.Find(x => x.Id == programme.Channel);
+                _selectedProgramme = show.Programme;
 
-                _selectedProgramme = programme;
+                Selected?.Invoke(show.Channel, show.Programme);
 
-                Selected?.Invoke(owner, programme);
-
-                if (owner != null && e.ClickCount >= 2)
+                if (e.ClickCount >= 2)
                 {
-                    TvCore.SetChannel((uint)TvCore.ChannelIndexList.IndexOf(owner.Index));
+                    TvCore.SetChannel((uint)TvCore.ChannelIndexList.IndexOf(show.Channel.Index));
                 }
             }
 
@@ -710,7 +708,7 @@ namespace FoxIPTV.Views
         {
             base.OnPointerMoved(e);
 
-            var hit = HitTest(e.GetPosition(this)) as Programme;
+            var hit = (HitTest(e.GetPosition(this)) as ProgrammeHit)?.Programme;
 
             if (ReferenceEquals(hit, _hoverProgramme))
             {
@@ -762,19 +760,7 @@ namespace FoxIPTV.Views
 
         private void ToggleFavourite(Channel channel)
         {
-            if (channel?.Id == null)
-            {
-                return;
-            }
-
-            if (TvCore.ChannelFavorites.Contains(channel.Id))
-            {
-                TvCore.RemoveFavoriteChannel(channel.Id);
-            }
-            else
-            {
-                TvCore.AddFavoriteChannel(channel.Id);
-            }
+            TvCore.ToggleFavorite(channel);
 
             if (_filter == FavoritesFilter)
             {
@@ -805,5 +791,7 @@ namespace FoxIPTV.Views
         }
 
         private sealed record StarHit(Channel Channel);
+
+        private sealed record ProgrammeHit(Channel Channel, Programme Programme);
     }
 }

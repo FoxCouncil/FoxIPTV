@@ -44,6 +44,8 @@ namespace FoxIPTV.Classes
 
         public bool GuideOpen { get; set; } = false;
 
+        public bool FavoritesOnly { get; set; }
+
         public double Opacity { get; set; } = 1;
 
         /// <summary>The current aspect ratio for the video</summary>

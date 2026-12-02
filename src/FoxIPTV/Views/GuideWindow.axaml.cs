@@ -23,6 +23,8 @@ namespace FoxIPTV.Views
 
         private string _logoFor;
 
+        private bool _buildingFilters;
+
         public GuideWindow()
         {
             InitializeComponent();
@@ -56,11 +58,14 @@ namespace FoxIPTV.Views
 
             FilterCombo.SelectionChanged += (sender, args) =>
             {
-                var index = FilterCombo.SelectedIndex;
+                if (_buildingFilters)
+                {
+                    return;
+                }
 
-                Guide.Filter = index > 0 && index < _filters.Count ? _filters[index] : null;
+                ApplyFilter();
 
-                ShowStationCount();
+                TvCore.SetFavoriteMode(Guide.Filter == GuideView.FavoritesFilter);
             };
 
             Guide.Selected += ShowDetails;
@@ -110,11 +115,11 @@ namespace FoxIPTV.Views
         {
             var channels = TvCore.Channels ?? new List<Channel>();
             var labels = new List<string> { "All Channels" };
-            var current = Guide.Filter;
+            var current = TvCore.FavoriteMode ? GuideView.FavoritesFilter : Guide.Filter == GuideView.FavoritesFilter ? null : Guide.Filter;
 
             _filters = new List<string> { null };
 
-            if (channels.Any(x => TvCore.ChannelFavorites.Contains(x.Id)))
+            if (channels.Any(TvCore.IsFavorite))
             {
                 _filters.Add(GuideView.FavoritesFilter);
                 labels.Add("Favorite Channels");
@@ -126,8 +131,26 @@ namespace FoxIPTV.Views
                 labels.Add(group);
             }
 
-            FilterCombo.ItemsSource = labels;
-            FilterCombo.SelectedIndex = Math.Max(0, _filters.IndexOf(current));
+            _buildingFilters = true;
+
+            try
+            {
+                FilterCombo.ItemsSource = labels;
+                FilterCombo.SelectedIndex = Math.Max(0, _filters.IndexOf(current));
+            }
+            finally
+            {
+                _buildingFilters = false;
+            }
+
+            ApplyFilter();
+        }
+
+        private void ApplyFilter()
+        {
+            var index = FilterCombo.SelectedIndex;
+
+            Guide.Filter = index > 0 && index < _filters.Count ? _filters[index] : null;
 
             ShowStationCount();
         }
