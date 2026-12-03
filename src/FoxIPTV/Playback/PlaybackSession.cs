@@ -1301,6 +1301,8 @@ namespace FoxIPTV.Playback
                             {
                                 DrainAudio(decoder, frame, resampler, state);
 
+                                _audio.EndSound(_audioSession);
+
                                 decoder?.Dispose();
                                 decoder = null;
 
@@ -1321,6 +1323,8 @@ namespace FoxIPTV.Playback
                             {
                                 DrainAudio(decoder, frame, resampler, state);
 
+                                _audio.EndSound(_audioSession);
+
                                 decoder?.Flush();
                             }
                             break;
@@ -1328,6 +1332,8 @@ namespace FoxIPTV.Playback
                             case PacketKind.End:
                             {
                                 DrainAudio(decoder, frame, resampler, state);
+
+                                _audio.EndSound(_audioSession);
 
                                 return;
                             }
@@ -1455,6 +1461,8 @@ namespace FoxIPTV.Playback
 
             if (_started && !_audioClock && time + seconds < _wall.Now)
             {
+                _audio.EndSound(_audioSession);
+
                 state.Next = time + seconds;
 
                 return;

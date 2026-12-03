@@ -5,6 +5,7 @@ namespace FoxIPTV.Playback
     using System;
     using System.Collections.Generic;
     using System.Diagnostics;
+    using System.Threading;
     using Classes;
     using SDL;
     using static SDL.SDL3;
@@ -25,9 +26,17 @@ namespace FoxIPTV.Playback
 
         private static double _reopenedAt = double.NegativeInfinity;
 
+        private const int SoftPauseWaitSteps = 50;
+
         private readonly DrainWatch _drain = new DrainWatch();
 
+        private readonly SoundTail _tail = new SoundTail();
+
+        private readonly SoundTail.Sink _put;
+
         private SDL_AudioStream* _stream;
+
+        private bool _pausePending;
 
         private int _channels;
 
@@ -51,6 +60,8 @@ namespace FoxIPTV.Playback
 
         public AudioOutput()
         {
+            _put = PutLocked;
+
             lock (_lock)
             {
                 _outputs.Add(this);
@@ -91,12 +102,14 @@ namespace FoxIPTV.Playback
 
                 if (_stream != null)
                 {
+                    _tail.End(_put);
+
                     var spec = new SDL_AudioSpec { format = SDL_AudioFormat.SDL_AUDIO_F32LE, channels = channels, freq = Rate };
 
                     if (SDL_SetAudioStreamFormat(_stream, &spec, null))
                     {
                         _channels = channels;
-                        _written = QueuedSecondsLocked();
+                        _written = SdlQueuedLocked();
 
                         _drain.Reset();
 
@@ -132,9 +145,11 @@ namespace FoxIPTV.Playback
 
             _channels = channels;
             _paused = true;
+            _pausePending = false;
             _written = 0;
 
             _drain.Reset();
+            _tail.Reset();
 
             SDL_SetAudioStreamGain(_stream, _gain);
             SDL_SetAudioStreamFrequencyRatio(_stream, (float)_speed);
@@ -169,7 +184,7 @@ namespace FoxIPTV.Playback
 
                 var now = _watch.Elapsed.TotalSeconds;
 
-                if (!_drain.Observe(now, _written - QueuedSecondsLocked(), _speed) || now - _reopenedAt < ReopenGapSeconds)
+                if (!_drain.Observe(now, _written - SdlQueuedLocked(), _speed) || now - _reopenedAt < ReopenGapSeconds)
                 {
                     return;
                 }
@@ -273,6 +288,11 @@ namespace FoxIPTV.Playback
 
         private double QueuedSecondsLocked()
         {
+            return SdlQueuedLocked() + _tail.HeldFrames / (double)Rate;
+        }
+
+        private double SdlQueuedLocked()
+        {
             if (_stream == null || _channels == 0)
             {
                 return 0;
@@ -281,6 +301,45 @@ namespace FoxIPTV.Playback
             var bytes = SDL_GetAudioStreamQueued(_stream);
 
             return bytes <= 0 ? 0 : bytes / (double)(Rate * _channels * sizeof(float));
+        }
+
+        private void PutLocked(float[] samples, int offset, int frames)
+        {
+            fixed (float* data = samples)
+            {
+                SDL_PutAudioStreamData(_stream, (IntPtr)(data + offset * _channels), frames * _channels * sizeof(float));
+            }
+
+            _written += frames / (double)Rate;
+        }
+
+        public void EndSound(int session)
+        {
+            lock (_lock)
+            {
+                if (_stream == null || session != _owner)
+                {
+                    return;
+                }
+
+                _tail.End(_put);
+            }
+        }
+
+        private void WaitForSoftPause()
+        {
+            for (var i = 0; i < SoftPauseWaitSteps; i++)
+            {
+                lock (_lock)
+                {
+                    if (!_pausePending || SdlQueuedLocked() <= 0)
+                    {
+                        return;
+                    }
+                }
+
+                Thread.Sleep(2);
+            }
         }
 
         public int Claim(int session)
@@ -302,6 +361,8 @@ namespace FoxIPTV.Playback
                 return true;
             }
 
+            WaitForSoftPause();
+
             lock (_lock)
             {
                 if (_stream == null || session != _owner)
@@ -309,12 +370,15 @@ namespace FoxIPTV.Playback
                     return false;
                 }
 
-                fixed (float* data = samples)
+                if (_pausePending)
                 {
-                    SDL_PutAudioStreamData(_stream, (IntPtr)data, frames * _channels * sizeof(float));
+                    SDL_PauseAudioStreamDevice(_stream);
+
+                    _pausePending = false;
                 }
 
-                _written += frames / (double)Rate;
+                _tail.Push(samples, frames, _channels, _put);
+
                 _endTime = startTime + frames / (double)Rate;
 
                 return true;
@@ -368,7 +432,14 @@ namespace FoxIPTV.Playback
             {
                 if (_stream != null && _paused)
                 {
-                    SDL_ResumeAudioStreamDevice(_stream);
+                    if (_pausePending)
+                    {
+                        _pausePending = false;
+                    }
+                    else
+                    {
+                        SDL_ResumeAudioStreamDevice(_stream);
+                    }
 
                     _paused = false;
                     _smoothBase = double.NaN;
@@ -382,9 +453,10 @@ namespace FoxIPTV.Playback
             {
                 if (_stream != null && !_paused)
                 {
-                    SDL_PauseAudioStreamDevice(_stream);
+                    _tail.End(_put);
 
                     _paused = true;
+                    _pausePending = true;
                     _smoothBase = double.NaN;
                 }
             }
@@ -411,7 +483,10 @@ namespace FoxIPTV.Playback
 
             _speed = 1;
             _paused = true;
+            _pausePending = false;
             _endTime = double.NaN;
+
+            _tail.Reset();
             _smoothBase = double.NaN;
             _written = 0;
 
